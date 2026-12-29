@@ -1,0 +1,23 @@
+{
+  "name": "first-moon-operations",
+  "version": "0.3.6",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "db:start": "node scripts/pg-dev.cjs start",
+    "db:status": "node scripts/pg-dev.cjs status",
+    "db:stop": "node scripts/pg-dev.cjs stop",
+    "db:migrate": "node scripts/pg-migrate.cjs",
+    "start": "node scripts/operations.cjs",
+    "test": "node --test scripts/*.test.cjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "sharp": "0.35.6"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "17.12.0-beta.19"
+  }
+}

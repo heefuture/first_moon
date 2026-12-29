@@ -12,7 +12,8 @@ const {loadSharp,MAX_BYTES}=require('./ops-art.cjs')
 async function setup(t){
   const temp=fs.realpathSync(os.tmpdir())
   const base=fs.mkdtempSync(path.join(temp,'moon-http-'))
-  const server=await listen({port:0,base})
+  const pool=await require('./pg-test.cjs').testPool(t)
+  const server=await listen({port:0,base,pool})
   t.after(async()=>{
     await new Promise(resolve=>server.close(resolve))
     assert.equal(path.dirname(base),temp)
@@ -71,6 +72,7 @@ test('工作区与演练区独立建库，可新增、读取、保存和导出�
   const {get,post,base}=await setup(t)
   const work=await (await get('/api/state')).json()
   assert.equal(work.lab,false)
+  assert.equal(work.storage,'PostgreSQL')
   assert.equal(work.rows.length,150)
   assert.deepEqual(fs.readdirSync(base),['work'])
   await rejected(await post('/api/edit',{action:'example'}),400)

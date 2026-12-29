@@ -11,8 +11,9 @@ const os=require('node:os')
 async function run(){
   const root=fs.realpathSync(os.tmpdir())
   const base=fs.mkdtempSync(path.join(root,'first-moon-browser-'))
-  const out=path.resolve(__dirname,'../output/P3.5')
-  const server=await listen({base,port:0})
+  const out=path.resolve(__dirname,'../output/P3.6')
+  const db=await require('./pg-test.cjs').temporaryDatabase()
+  const server=await listen({base,port:0,pool:db.pool})
   const url='http://127.0.0.1:'+server.address().port
   let browser,page
   const errors=[]
@@ -36,6 +37,7 @@ async function run(){
     await ready()
     await page.locator('tbody img').first().evaluate(el=>el.decode())
     await capture('library')
+    assert.equal((await state(false)).storage,'PostgreSQL')
     assert.equal((await state(false)).rows.length,150)
     await page.fill('#query','蒸苹果')
     assert.equal(await page.locator('tbody tr').count(),1)
@@ -114,6 +116,7 @@ async function run(){
   }finally{
     if(browser)await browser.close()
     await new Promise(resolve=>server.close(resolve))
+    await db.close()
     if(path.dirname(base)===root&&path.basename(base).startsWith('first-moon-browser-'))fs.rmSync(base,{recursive:true,force:true})
   }
 }

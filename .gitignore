@@ -3,6 +3,9 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/package.json
+!/package-lock.json
+!/database/
 !/miniprogram/
 !/workshop/
 !/scripts/
@@ -22,6 +25,7 @@
 !/docs/19-微信端联调.md
 !/docs/20-云端菜谱.md
 !/docs/21-菜谱运营后台.md
+!/docs/22-PostgreSQL.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

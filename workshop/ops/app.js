@@ -90,7 +90,7 @@ function shell(){
       <a href="${url('/api/export')}" download>${svg('down')}导出内审稿</a></div>
     <a class="mobile-lab" href="${link}">${lab?'返回工作区':'进入演练区'}</a>
     <div class="side-foot"><img src="/spot/tea" alt=""><strong>${lab?'独立演练区':'本机工作区'}</strong>
-      <small>${lab?'使用模拟审校材料':'仅保存在这台电脑'}</small><a href="${link}">${svg(lab?'back':'lab')}${lab?'返回工作区':'进入演练区'}</a></div></aside>
+      <small>${lab?'使用模拟审校材料':'PostgreSQL · 本机开发'}</small><a href="${link}">${svg(lab?'back':'lab')}${lab?'返回工作区':'进入演练区'}</a></div></aside>
     <main><div class="frame">
       <div class="top"><span class="local ${lab?'sandbox':''}">${lab?'演练区':'本机工作区'}</span>
         <span class="separate">/</span><button class="plain" data-do="nav:versions">目录 R${db.generation} · ${!db.active||db.expired.length?'已暂停':'本地试用'}</button>

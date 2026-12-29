@@ -143,40 +143,65 @@ function loadDatabase(){
   const dir=path.resolve(__dirname,'../cloudfunctions/moonCatalog')
   const env='isolated-sandbox'
   const calls=[]
-  const db={data:[{...origin,_id:'active'}]}
+  const db={status:200,error:null,data:[{snapshot:origin}]}
   const sdk={init(config){
-    calls.push(config.env)
-    return {database:()=>({
-      collection(name){calls.push(name);return this},
-      doc(id){calls.push(id);return this},
-      get:async()=>db
+    calls.push(config)
+    return {rdb:()=>({
+      from(name){calls.push(name);return this},
+      select(columns){calls.push(columns);return this},
+      async eq(key,value){
+        calls.push(key,value)
+        if(db.fail)throw Error('internal runtime detail')
+        return db
+      }
     })}
   }}
   const files={'./dispatch':require('../cloudfunctions/moonCatalog/dispatch'),'./target.json':{env},'@cloudbase/node-sdk':sdk}
   const source=fs.readFileSync(path.join(dir,'index.js'),'utf8')
   const load=vm.runInThisContext('(function(exports,require,process){'+source+'\n})')
-  const entry={},runtime={env:{TCB_ENV:env}}
+  const entry={},runtime={env:{TCB_ENV:env,TENCENTCLOUD_SECRETID:'id',TENCENTCLOUD_SECRETKEY:'sk',TENCENTCLOUD_SESSIONTOKEN:'st'}}
   load(entry,k=>files[k],runtime)
   return {entry,runtime,env,calls,db}
 }
 
-test('云函数真实入口验证目标环境，只读固定集合的活动快照，不回退内置数据',async()=>{
+test('云函数真实入口验证目标环境，PostgreSQL 只读活动行的快照列，拒绝无效行和客户端选择表名',async()=>{
   const {entry,runtime,env,calls,db}=loadDatabase()
   runtime.env.TCB_ENV='wrong-environment'
   assert.equal((await entry.main(head)).error,'WRONG_ENV')
   assert.equal(calls.length,0)
   runtime.env.TCB_ENV=env
+  assert.equal((await entry.main({...head,table:'other'})).error,'INVALID_REQUEST')
+  assert.equal(calls.length,0)
   const h=await entry.main(head)
   assert.equal(h.source,'database')
   assert.equal(h.total,150)
   assert.deepEqual((await entry.main(part(h))).items,origin.items.slice(0,25))
-  assert.deepEqual(calls,Array(2).fill([env,'moon_catalog_test_v3','active']).flat())
-  db.data=[]
-  assert.equal((await entry.main(head)).error,'INVALID_SNAPSHOT')
-  db.data=origin
+  assert.deepEqual(calls,Array(2).fill([{env},'moon_catalog_test_v3','snapshot','id','active']).flat())
+  for(const data of [[],origin,[origin],[{snapshot:origin},{snapshot:origin}],[{snapshot:JSON.stringify(origin)}]]){
+    db.data=data
+    assert.equal((await entry.main(head)).error,'INVALID_SNAPSHOT')
+  }
+})
+
+test('兼容函数 V1 临时身份和 V2 平台绑定凭据，缺少身份或 PG 错误时停止下发，不泄漏内部错误',async()=>{
+  const {entry,runtime,calls,db}=loadDatabase()
+  for(const field of ['TENCENTCLOUD_SECRETID','TENCENTCLOUD_SECRETKEY','TENCENTCLOUD_SESSIONTOKEN']){
+    const value=runtime.env[field]
+    delete runtime.env[field]
+    assert.deepEqual(await entry.main(head),{error:'SOURCE_UNAVAILABLE'})
+    runtime.env[field]=value
+  }
+  assert.equal(calls.length,0)
+  runtime.env={TCB_ENV:runtime.env.TCB_ENV}
+  assert.deepEqual(await entry.main({...head,userInfo:{CLOUDBASE_APIKEY:'mock'}}),{error:'SOURCE_UNAVAILABLE'})
+  assert.equal(calls.length,0)
+  runtime.env.CLOUDBASE_APIKEY='v2'
   assert.equal((await entry.main(head)).total,150)
-  db.data=[origin,origin]
-  assert.equal((await entry.main(head)).error,'INVALID_SNAPSHOT')
+  assert.deepEqual(calls[0],{env:runtime.env.TCB_ENV})
+  for(const patch of [{status:403},{status:200,error:{message:'access denied'}},{error:null,fail:true}]){
+    Object.assign(db,patch)
+    assert.deepEqual(await entry.main(head),{error:'SOURCE_UNAVAILABLE'})
+  }
 })
 
 test('127.0.0.1 经 HTTP 连接小程序客户端与云函数 main，首拉 8 次、复查 1 次并验证暂停与回滚',async t=>{
@@ -207,12 +232,13 @@ test('127.0.0.1 经 HTTP 连接小程序客户端与云函数 main，首拉 8 �
   assert.deepEqual(requests,[head,...Array.from({length:6},(_,i)=>part(origin,i)),head])
   assert.equal((await client.sync()).items,first.items)
   assert.deepEqual(requests.slice(8),[head])
-  db.data=next(origin,'remove',{id:origin.items[0].id})
+  const row=db.data[0]
+  row.snapshot=next(origin,'remove',{id:origin.items[0].id})
   assert.equal((await client.sync()).items.length,149)
-  db.data=next(db.data,'pause')
+  row.snapshot=next(row.snapshot,'pause')
   await assert.rejects(client.sync(),/PAUSED/)
   assert.equal(client.current(),null)
-  db.data=next(next(db.data,'rollback',{snapshot:origin}),'resume')
+  row.snapshot=next(next(row.snapshot,'rollback',{snapshot:origin}),'resume')
   const restored=await client.sync()
   assert.equal(restored.head.generation,5)
   assert.deepEqual(restored.items,origin.items.slice(1))

@@ -2,11 +2,10 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
-const {DatabaseSync}=require('node:sqlite')
+const {openStore}=require('./pg-store.cjs')
 const C=require('../workshop/core')
 const {seed,inspect,toItem}=require('./ops-record.cjs')
 const {createArt}=require('./ops-art.cjs')
-const {createVersions}=require('./ops-versions.cjs')
 const {DIR}=require('./versions.cjs')
 const {dispatch}=require('../cloudfunctions/moonCatalog/dispatch')
 const {isDeepStrictEqual:equal}=require('node:util')
@@ -51,11 +50,11 @@ function example(dictionary){
   r.ingredients=[food]
   return r
 }
-function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,imageDir}={}){
+async function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,imageDir,pool}={}){
   const dir=path.join(base,lab?'lab':'work')
   fs.mkdirSync(dir,{recursive:true})
   check(fs.realpathSync(dir)===dir,'工作目录不能是链接')
-  const versions=createVersions(versionDir||(lab||base!==workspace?path.join(dir,'versions'):DIR))
+  versionDir=versionDir||(lab||base!==workspace?path.join(dir,'versions'):DIR)
   const publicImages=imageDir||(lab||base!==workspace?path.join(dir,'images'):path.join(root,'design/food/versions'))
   const art=createArt({dir:path.join(dir,'uploads')})
   const original=seed()
@@ -63,27 +62,12 @@ function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,im
     const uploads=art.keys().map((key,index)=>({key,label:'上传图片 '+(index+1)}))
     return {...original,art:[...uploads,...original.art]}
   }
-  const filename=path.join(dir,'recipes.sqlite')
-  if(fs.existsSync(filename))check(fs.lstatSync(filename).isFile(),'工作台数据文件异常')
-  const db=new DatabaseSync(filename)
-  db.exec('PRAGMA busy_timeout=2500; CREATE TABLE IF NOT EXISTS recipes (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL, changed TEXT NOT NULL)')
-  const all=db.prepare('SELECT * FROM recipes ORDER BY changed DESC,rowid DESC')
-  const insert=db.prepare('INSERT INTO recipes VALUES(?,1,?,?)')
-  const update=db.prepare('UPDATE recipes SET rev=rev+1,body=?,changed=? WHERE id=? AND rev=?')
-  function transaction(action){
-    db.exec('BEGIN IMMEDIATE')
-    try{const value=action();db.exec('COMMIT');return value}
-    catch(e){db.exec('ROLLBACK');throw e}
-  }
-  transaction(()=>{
-    if(!db.prepare('SELECT id FROM recipes LIMIT 1').get()){
-      const rows=C.initial(original).records
-      for(const r of rows.slice().reverse())insert.run(r.recipeId,JSON.stringify(r),'')
-    }
-  })
-  function load(){
-    const rows=all.all()
-    return {records:rows.map(x=>JSON.parse(x.body)),revs:new Map(rows.map(x=>[x.id,x.rev])),seed:dictionary(),today:date(clock())}
+  const store=await openStore({pool,space:lab?'lab':'work',dir,versionDir,dictionary})
+  function run(write,withHistory,fn){
+    return store.run(write,withHistory,({rows,...tx})=>{
+      const l={records:rows.map(x=>x.body),revs:new Map(rows.map(x=>[x.id,x.rev])),seed:dictionary(),today:date(clock())}
+      return fn(l,tx)
+    })
   }
   const find=(l,key)=>{const r=l.records.find(x=>x.recipeId===key);check(r,'菜谱不存在');return r}
   function checkRow(l,key,rev){
@@ -122,8 +106,8 @@ function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,im
     }
     return {signed,expired,visible:items}
   }
-  function state(){
-    const l=load(),live=versions.latest(),timeline=versions.list()
+  function state(l,{versions}){
+    const live=versions.latest(),timeline=versions.list()
     const {signed,expired,visible}=signedRows(l,live,timeline)
     const rows=l.records.map(r=>{
       const item=visible.get(r.recipeId)
@@ -142,20 +126,20 @@ function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,im
         minutes:r.prepMinutes!=null&&r.cookMinutes!=null?r.prepMinutes+r.cookMinutes:r.declaredMinutes,
         ingredients:r.ingredients.map(i=>i.name),editor:r.editor,method:r.method,checks:r.events.filter(e=>e.action.endsWith('复核')).length}
     })
-    return {lab,rows,timeline,expired,today:l.today,active:live.state==='active',generation:live.generation,channel:live.channel,
+    return {lab,storage:'PostgreSQL',rows,timeline,expired,today:l.today,active:live.state==='active',generation:live.generation,channel:live.channel,
       blocked:live.blocked,foodTable:l.seed.foodTable.map(({name,foodId,foodVersion,unit})=>({name,foodId,foodVersion,unit})),
       art:l.seed.art.map(({key,label})=>({key,label}))}
   }
   function change(action,input){
-    return transaction(()=>{
-      const l=load(),at=clock().toISOString()
+    return run(true,false,(l,{insert,update})=>{
+      const at=clock().toISOString()
       if(action==='import'||action==='new'||action==='example'){
         check(action!=='example'||lab,'只可在演练区创建模拟材料')
         const drafts=action==='import'?C.importDrafts(input.text,id):[action==='new'?C.draft(id()):example(l.seed)]
         check(drafts.length>0&&l.records.length+drafts.length<=1000,'本机最多保留 1000 份记录')
         for(const r of drafts){
           check(lab||!JSON.stringify(r).includes('演练专用-'),'演练材料不能导入工作区')
-          insert.run(r.recipeId,JSON.stringify(canonical(r,l)),at)
+          insert(canonical(r,l),at)
         }
         return {id:drafts[0].recipeId,count:drafts.length}
       }
@@ -179,13 +163,13 @@ function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,im
         check(['note','ref','actor','recheckBy'].every(k=>a[k]===undefined||typeof a[k]==='string'&&a[k].length<=300),'审校输入无效')
         next=canonical(C.transition(r,action,a,l.seed,l.today,at,l.records),l)
       }
-      check(update.run(JSON.stringify(next),at,r.recipeId,input.rev).changes===1,'记录已变更')
+      update(next,input.rev,at)
       return {id:r.recipeId,rev:input.rev+1,cleared}
     })
   }
   function release(input,commit=false){
-    return transaction(()=>{
-      const l=load(),{action,expect}=input
+    return run(commit,true,(l,{versions})=>{
+      const {action,expect}=input
       const latest=versions.latest()
       check(Number.isSafeInteger(expect)&&latest.generation===expect,'目录已更新，请刷新并重新核对')
       check(['publish','remove','rollback','pause','resume'].includes(action),'不支持的目录操作')
@@ -224,22 +208,27 @@ function createDesk({base=workspace,lab=false,clock=()=>new Date(),versionDir,im
     })
   }
   return {
-    state,change,release,art,
-    detail(key){const l=load();return details(find(l,key),l)},
-    exchange(){return C.exchange(load().records)},
+    migration:store.migration,change,release,art,
+    state(){return run(false,true,state)},
+    detail(key){return run(false,false,l=>details(find(l,key),l))},
+    exchange(){return run(false,false,l=>C.exchange(l.records))},
     published(key,version){return art.published(key,version,publicImages)},
     forBuild(){
-      const snapshot=versions.latest()
-      const {expired}=signedRows(load(),snapshot,versions.list())
-      check(snapshot.state==='paused'||!expired.length,'停止打包，请在运营台处理已过期或缺少审校记录的菜谱')
-      return snapshot
+      return run(false,true,(l,{versions})=>{
+        const snapshot=versions.latest()
+        const {expired}=signedRows(l,snapshot,versions.list())
+        check(snapshot.state==='paused'||!expired.length,'停止打包，请在运营台处理已过期或缺少审校记录的菜谱')
+        return snapshot
+      })
     },
     catalog(request){
-      const live=versions.latest()
-      if(live.state==='active'&&signedRows(load(),live,versions.list()).expired.length)live.state='paused'
-      return dispatch(request,live)
+      return run(false,true,(l,{versions})=>{
+        const live=versions.latest()
+        if(live.state==='active'&&signedRows(l,live,versions.list()).expired.length)live.state='paused'
+        return dispatch(request,live)
+      })
     },
-    close(){db.close()}
+    close:store.close
   }
 }
 module.exports={createDesk}

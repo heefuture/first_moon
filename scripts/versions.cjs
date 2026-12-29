@@ -129,13 +129,21 @@ function validateAudit(a,action,snapshot){
 }
 
 function open(dir){
-  const book={snapshots:[],entries:[],history:history(),last:null}
-  if(!directory(dir))return book
+  if(!directory(dir))return replay([])
   const files=fs.readdirSync(dir).filter(name=>!/^\.pending-[0-9a-f-]{36}$/.test(name))
   const names=new Set(files)
-  for(let n=1;n<=files.length;n++){
-    check(names.has(filename(n)),'ARCHIVE_GAP_OR_UNKNOWN_FILE')
-    const record=read(path.join(dir,filename(n)))
+  return replay(files.map((_,index)=>{
+    const file=filename(index+1)
+    check(names.has(file),'ARCHIVE_GAP_OR_UNKNOWN_FILE')
+    return read(path.join(dir,file))
+  }))
+}
+
+// The legacy files and PostgreSQL rows represent the same ordered journal.
+function replay(records){
+  const book={snapshots:[],entries:[],history:history(),last:null}
+  for(const record of records){
+    const n=book.entries.length+1
     const {action,arg,previous,snapshot,hash}=record
     const body={action,arg,previous,snapshot}
     if(Object.hasOwn(record,'audit'))body.audit=validateAudit(record.audit,action,snapshot)
@@ -163,15 +171,20 @@ function entries(dir){
   return open(path.resolve(dir)).entries
 }
 
-function save(dir,book,{action,arg=null,items,audit},preview=false){
+function prepareEntry(book,{action,arg=null,items,audit}){
   const snapshot=transition(book,action,arg,items)
   const body={action,arg,previous:book.last,snapshot}
   if(audit!==undefined)body.audit=validateAudit(audit,action,snapshot)
+  return {...body,hash:checksum(body)}
+}
+
+function save(dir,book,options,preview=false){
+  const entry=prepareEntry(book,options)
   if(!preview){
     directory(dir,true)
-    append(path.join(dir,filename(snapshot.generation)),{...body,hash:checksum(body)})
+    append(path.join(dir,filename(entry.snapshot.generation)),entry)
   }
-  return snapshot
+  return entry.snapshot
 }
 
 // Compute against one verified generation. The same checks and exclusive
@@ -220,4 +233,4 @@ if(require.main===module){
     if(process.argv[2]==='export')console.log('已导出 '+process.argv[3])
   }catch(e){console.error(e.message);process.exitCode=1}
 }
-module.exports={DIR,latest,run,entries,change}
+module.exports={DIR,latest,run,entries,change,replay,prepareEntry}

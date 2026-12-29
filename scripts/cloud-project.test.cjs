@@ -13,6 +13,13 @@ const settings={env:'sandbox',bucket:'test-files',appid:'wx0000000000000000'}
 const plate=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC','base64')
 const photo=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNgYPgPAAEDAQBdlO9aAAAAAElFTkSuQmCC','base64')
 const artKey=n=>'upload-'+String(n).padStart(56,'0')
+function exportedSnapshot(files,mode){
+  if(mode==='local')return JSON.parse(files['data/active.json'])
+  assert(!Object.hasOwn(files,'data/active.json'))
+  const parts=files['data/active.sql'].split('$moon_json$')
+  assert.equal(parts.length,3)
+  return JSON.parse(parts[1])
+}
 function setup(t){
   const tmp=path.resolve(os.tmpdir())
   const root=fs.mkdtempSync(path.join(tmp,'moon-cloud-export-'))
@@ -55,7 +62,9 @@ test('已发布 v1 覆盖旧图，缺省图仍可用，换图后离线与云端�
     assert.deepEqual(files['storage/'+key],photo)
     assert(JSON.parse(files['data/images.json']).includes(key))
     assert(!Object.keys(files).some(f=>f.includes(fresh.art)))
-    assert(!files['data/active.json'].includes(audit.note))
+    const release=exportedSnapshot(files,mode)
+    assert.deepEqual(release,v3)
+    assert(!JSON.stringify(release).includes(audit.note))
     const dest=path.join(root,mode)
     writeNew(dest,files)
     const config=require(path.join(dest,'miniprogram/catalog/config.js'))
@@ -90,10 +99,12 @@ test('已发布 v1 覆盖旧图，缺省图仍可用，换图后离线与云端�
   for(const mode of ['local','database']){
     const files=await exportFiles(mode,removed)
     assert(!Object.keys(files).some(f=>f.includes(fresh.art)))
-    assert(!files['data/active.json'].includes(fresh.art))
+    const release=exportedSnapshot(files,mode)
+    assert(!JSON.stringify(release).includes(fresh.art))
+    assert.deepEqual(release.blocked,[fresh.id])
     const empty=await exportFiles(mode,paused)
     assert.deepEqual(JSON.parse(empty['data/images.json']),[])
-    assert.deepEqual(JSON.parse(empty['data/active.json']).items,[])
+    assert.deepEqual(exportedSnapshot(empty,mode).items,[])
     assert(!Object.keys(empty).some(f=>f.startsWith('storage/')))
   }
 })

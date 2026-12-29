@@ -88,6 +88,9 @@ function failure(res,error){
     NO_CHANGE:'此次操作未产生变更',INVALID_ROLLBACK:'回滚目标无效',INVALID_GENERATION:'请选择有效的历史版本',
     ARCHIVE_DAMAGED:'版本记录损坏，请检查本机备份',ARCHIVE_GAP_OR_UNKNOWN_FILE:'版本记录缺失或存在未知文件'
   }
+  if(['ECONNREFUSED','ETIMEDOUT','28P01','3D000'].includes(error.code)){
+    return json(res,{error:'无法连接 PostgreSQL，请检查服务状态和连接配置'},503)
+  }
   const msg=error.message||''
   // Do not forward Node filesystem/SQLite diagnostics, JSON excerpts or stacks.
   const safe=error.constructor===Error&&!error.code&&/^[\u4e00-\u9fff]/.test(msg)&&!/[\\/\r\n]/.test(msg)
@@ -116,7 +119,7 @@ async function body(req,upload){
   return value
 }
 
-async function listen({port=38635,base}={}){
+async function listen({port=38635,base,pool}={}){
   if(!Number.isInteger(port)||port<0||port>65535)throw Error('请指定有效的本机端口')
   const desks=new Map()
   let host
@@ -132,9 +135,14 @@ async function listen({port=38635,base}={}){
       const params=new URLSearchParams(sep<0?'':req.url.slice(sep+1))
       if(params.getAll('lab').length>1||!['0','1',null].includes(params.get('lab')))reject(400,'工作区参数无效')
       const lab=params.get('lab')==='1'
-      function desk(){
-        if(!desks.has(lab))desks.set(lab,createDesk({base,lab}))
-        return desks.get(lab)
+      async function desk(){
+        if(!desks.has(lab))desks.set(lab,createDesk({base,lab,pool}))
+        const pending=desks.get(lab)
+        try{return await pending}
+        catch(error){
+          if(desks.get(lab)===pending)desks.delete(lab)
+          throw error
+        }
       }
       if(req.method==='GET'){
         if(files.has(route)){
@@ -146,16 +154,16 @@ async function listen({port=38635,base}={}){
         if(asset){
           const key=asset[2]
           if(asset[1]==='art'){
-            if(params.has('v'))return image(res,desk().published(key,Number(params.get('v'))))
-            return image(res,desk().art.get(key,params.get('sm')==='1'))
+            if(params.has('v'))return image(res,(await desk()).published(key,Number(params.get('v'))))
+            return image(res,(await desk()).art.get(key,params.get('sm')==='1'))
           }
           const file=path.join(root,'miniprogram','assets','spot',key+'.png')
           return image(res,fs.lstatSync(file,{throwIfNoEntry:false})?.isFile()?fs.readFileSync(file):null)
         }
-        if(route==='/api/state')return json(res,desk().state())
-        if(route==='/api/recipe')return json(res,desk().detail(params.get('id')))
+        if(route==='/api/state')return json(res,await (await desk()).state())
+        if(route==='/api/recipe')return json(res,await (await desk()).detail(params.get('id')))
         if(route==='/api/export'){
-          const archive=desk().exchange()
+          const archive=await (await desk()).exchange()
           res.setHeader('Content-Disposition','attachment; filename="moon-'+(lab?'lab':'work')+'-drafts.json"')
           return send(res,'application/json; charset=utf-8',archive)
         }
@@ -164,20 +172,22 @@ async function listen({port=38635,base}={}){
       if(!origin||req.headers['x-moon-desk']!=='1')reject(403,'仅允许本机后台提交')
       if(!endpoints.includes(route))reject(404,'接口不存在')
       const input=await body(req,route==='/api/upload')
-      if(route==='/api/upload')return json(res,await desk().art.put(input))
+      if(route==='/api/upload')return json(res,await (await desk()).art.put(input))
       if(route==='/api/catalog'){
-        const result=desk().catalog(input)
+        const result=await (await desk()).catalog(input)
         if(result.error)reject(result.error==='STALE_RELEASE'?409:400,result.error)
         return json(res,result)
       }
-      if(route==='/api/edit')return json(res,desk().change(input.action,input))
-      return json(res,desk().release(input,route==='/api/commit'))
+      if(route==='/api/edit')return json(res,await (await desk()).change(input.action,input))
+      return json(res,await (await desk()).release(input,route==='/api/commit'))
     }catch(error){
       req.resume()
       if(!res.headersSent&&!res.destroyed)failure(res,error)
     }
   })
-  server.on('close',()=>{for(const desk of desks.values())desk.close()})
+  server.once('close',()=>{
+    for(const pending of desks.values())pending.then(d=>d.close()).catch(()=>{})
+  })
   server.listen(port,address)
   await once(server,'listening')
   host=address+':'+server.address().port

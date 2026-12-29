@@ -63,8 +63,28 @@ function createVersions(dir){
   check(typeof dir==='string'&&dir.trim(),'INVALID_DIRECTORY')
   dir=path.resolve(dir)
   if(!archive.entries(dir).length)archive.run(['init'],dir)
+  return fromArchive(()=>archive.entries(dir),(expect,prepare,preview)=>archive.change(dir,expect,prepare,preview))
+}
+
+// Within a PostgreSQL transaction, a preview cannot append to the journal.
+// The store inserts a pending entry only after the caller has finished its checks.
+function forRecords(records){
+  const book=archive.replay(records)
+  const current=book.snapshots.at(-1)
+  check(current,'NOT_INITIALIZED')
+  let pending
+  const versions=fromArchive(()=>records,(expect,prepare,preview)=>{
+    check(current.generation===expect&&!pending,'STALE_GENERATION')
+    const entry=archive.prepareEntry(book,prepare(structuredClone(current),book.history.maxima))
+    if(!preview)pending=entry
+    return entry.snapshot
+  })
+  return {versions,pending:()=>pending}
+}
+
+function fromArchive(read,change){
   function list(){
-    const records=archive.entries(dir)
+    const records=read()
     return records.map(({snapshot,action,arg,audit},i)=>{
       const {generation,releaseId,state,items,blocked}=snapshot
       const denied=new Set(blocked)
@@ -81,14 +101,14 @@ function createVersions(dir){
   }
   function at(n){
     check(Number.isSafeInteger(n)&&n>0,'INVALID_GENERATION')
-    const record=archive.entries(dir)[n-1]
+    const record=read()[n-1]
     check(record,'INVALID_GENERATION')
     return record.snapshot
   }
   function apply(action,options={},preview){
     const {expect,item,id,target,audit}=options
     let before
-    const snapshot=archive.change(dir,expect,(current,maxima)=>{
+    const snapshot=change(expect,(current,maxima)=>{
       before=current
       if(action==='publish'){
         if(audit!==undefined)check(audit?.recipeId===item?.id,'INVALID_AUDIT')
@@ -101,9 +121,9 @@ function createVersions(dir){
     },preview)
     return preview?{snapshot,changes:differences(before,snapshot)}:snapshot
   }
-  return {list,at,latest:()=>archive.latest(dir),
+  return {list,at,latest:()=>read().at(-1).snapshot,
     preview:(action,options)=>apply(action,options,true),
     commit:(action,options)=>apply(action,options,false)}
 }
 
-module.exports={createVersions}
+module.exports={createVersions,forRecords}

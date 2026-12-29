@@ -3,9 +3,8 @@
 const path=require('node:path')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const {entries,DIR}=require('./versions.cjs')
 const {items,foods,createMenu}=require('../miniprogram/pages/today/menu')
-const {dispatch}=require('../cloudfunctions/moonCatalog/dispatch')
+const {publicSnapshot,catalogSql}=require('./pg-export.cjs')
 const base=require('./mini-project.json')
 const root=path.resolve(__dirname,'..')
 const fn='cloudfunctions/moonCatalog/'
@@ -33,13 +32,8 @@ function project(mode,snapshot,settings={}){
     assert(/^wx[0-9a-f]{16}$/i.test(appid||'')&&/^[a-z0-9-]{3,80}$/i.test(env||'')&&
       /^[a-z0-9-]{3,96}$/i.test(bucket||''),'Supply WX_TEST_APPID, WX_TEST_ENV and WX_TEST_BUCKET for a separate test environment')
   }
-  const head=dispatch({op:'head',clientSchema:3},snapshot)
-  assert(!head.error,'Invalid release')
+  const release=publicSnapshot(snapshot)
   createMenu(snapshot.items)
-  // Keep operator metadata and withdrawn recipes outside both test packages.
-  const {channel,state,releaseId,generation,blockRevision,blocked}=snapshot
-  const visible=state==='paused'?[]:snapshot.items.filter(m=>!blocked.includes(m.id))
-  const release={channel,state,releaseId,generation,blockRevision,blocked,items:visible}
   const out={}
   out['project.config.json']=json({...base,appid:local?base.appid:appid,projectname:'first-moon-'+mode+'-test',
     cloudfunctionRoot:'cloudfunctions/',packOptions:{ignore:[]}})
@@ -51,6 +45,7 @@ function project(mode,snapshot,settings={}){
   for(const name of ['index.js','dispatch.js','package.json'])out[fn+name]=read(fn+name)
   out[fn+'target.json']=json({env:local?'':env})
   if(local){
+    out['data/active.json']=json(release)
     out[mini+'catalog/dispatch.js']=out[fn+'dispatch.js']
     out[mini+'catalog/sample.js']=moduleText(release)
     out[mini+'catalog/config.js']=[
@@ -60,9 +55,8 @@ function project(mode,snapshot,settings={}){
     ].join('\n')
   }else{
     out[mini+'catalog/config.js']=moduleText({mode,env,bucket})
+    out['data/active.sql']=catalogSql(release)
   }
-  // This file belongs outside both code directories. It is not a deployment command.
-  out['data/active.json']=json({_id:'active',...release})
   return out
 }
 function withArt(out,mode,snapshot,assetRoot=root){
@@ -141,16 +135,12 @@ function writeNew(dir,out){
 async function build(mode){
   const suffix=process.env.MOON_BUILD_SUFFIX||''
   assert(/^[a-z0-9-]{0,36}$/i.test(suffix))
-  const records=entries(DIR)
-  assert(records.length,'Initialize the test archive first')
-  let snapshot=records.at(-1).snapshot
-  if(records.some(r=>r.audit?.recipeId)){
-    const desk=require('./ops-service.cjs').createDesk()
-    try{snapshot=desk.forBuild()}finally{desk.close()}
-  }
+  const desk=await require('./ops-service.cjs').createDesk()
+  let snapshot
+  try{snapshot=await desk.forBuild()}finally{await desk.close()}
   const out=await prepare(mode,snapshot,{appid:process.env.WX_TEST_APPID,env:process.env.WX_TEST_ENV,bucket:process.env.WX_TEST_BUCKET})
   const size=packageSize(out)
-  const dir=path.join(root,'output','初月-P3.4-'+mode+'-'+snapshot.releaseId+(suffix?'-'+suffix:''))
+  const dir=path.join(root,'output','初月-P3.6-'+mode+'-'+snapshot.releaseId+(suffix?'-'+suffix:''))
   writeNew(dir,out)
   console.log('Prepared only',path.basename(dir),Math.ceil(size/1024)+' KiB',Object.keys(out).length+' files')
 }
