@@ -155,7 +155,7 @@ if(app.pages.includes('pages/today/index')){
   const mine=read(root+'/pages/today/mine.wxml')
   const cards=read(root+'/pages/today/cards.wxml')
   const page=read(root+'/pages/today/index.wxml')
-  const code=read(root+'/pages/today/index.js')
+  const code=read(root+'/pages/today/index.js')+'\n'+read(root+'/pages/today/delivery.js')
   // Settings renders the food groups with a bound path, not a literal src.
   if(mine.includes('/plates/{{item.icon}}.png')){
     for(const [,icon] of code.matchAll(/\bicon\s*:\s*["']([\w-]+)["']\s*,\s*(?:names|rows)\s*:/g)){
@@ -210,11 +210,12 @@ if(process.argv.includes('--deploy')){
   if(!/^wx[a-fA-F0-9]{16}$/.test(config.appid??''))blockers.push('当前没有正式 AppID，仅能按本地样例处理')
   if(app.pages.includes('pages/kit/index'))blockers.push('工程仍含离线预览页，需替换为业务页面并移除示例入口')
   if(app.pages.includes('pages/today/index')){
-    if(require('../miniprogram/recipes/publication.js').trial)blockers.push('动态菜谱为试用组合，尚无审校发布名单')
+    if(require('../miniprogram/recipes/publication.js').trial)blockers.push('菜谱为试做稿，尚无正式审校发布名单')
+    if(require('../miniprogram/catalog/config.js').mode!=='database')blockers.push('当前为离线工程，需在指定环境另建 P3.4 云开发测试工程')
     if(env.WX_WEATHER_READY!=='1')blockers.push('需核验天气使用授权、合法域名、位置权限与隐私说明，并做真机验证')
   }
   if(!env.WX_CLOUD_ENV)blockers.push('未提供 WX_CLOUD_ENV，未验证环境与 AppID 绑定')
-  if(!config.cloudfunctionRoot||!fs.existsSync(config.cloudfunctionRoot))blockers.push('未配置云函数目录，业务云端未交付')
+  if(!config.cloudfunctionRoot||!fs.existsSync(config.cloudfunctionRoot))blockers.push('主工程未配置云函数目录。可单独生成测试包，尚未验证真实云端')
   blockers.forEach(s=>console.error('待办  '+s))
   if(blockers.length)process.exitCode=2
   console.log('仅检查文件与配置形态，无法确认平台权限、真实包体、云端和审核状态。未上传。')

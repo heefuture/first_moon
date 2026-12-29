@@ -6,6 +6,12 @@ button::after{border:0}
 button[disabled]{color:#c8b9b2;background:transparent}
 .accent,.tab.accent{color:#c44324}
 .home{color:#492818;background:#ffdfcf;min-height:100vh}
+.home.catalogGate{box-sizing:border-box;background:linear-gradient(#ffe5d4,#fffaf6);text-align:center;padding:24vh 42rpx 60rpx}
+.catalogMark{width:176rpx;height:176rpx}
+.catalogTitle{font-size:35rpx;font-weight:600;margin:26rpx 0 14rpx}
+.catalogGate .d-btn{width:80%;margin:54rpx auto 0}
+.catalogGate .link{margin:40rpx auto}
+.paper .offlineNote{width:100%;color:#963c1f;background:#ffead9;text-align:center;border-radius:20rpx;font-size:24rpx;line-height:60rpx}
 .mast{height:374rpx;position:relative;box-sizing:border-box;overflow:hidden;background:radial-gradient(ellipse at 64% 58%,#fff2d9 0%,#ffded1 64%,#ffd8c7 100%);padding:26rpx 0 0 36rpx}
 .orb{position:absolute;top:29rpx;right:229rpx;width:152rpx;height:152rpx;border-radius:50%;background:radial-gradient(circle at 35% 45%,#ffdda1,#ffc98185)}
 .portrait{position:absolute;top:-93rpx;right:-13rpx;width:391rpx;height:632rpx}

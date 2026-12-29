@@ -6,34 +6,42 @@ process.chdir(path.join(__dirname,'..'))
 const read=f=>fs.readFileSync(f,'utf8')
 const page=f=>read('miniprogram/pages/today/'+f)
 // Resolve the page's real local dependencies, including the shared planner.
-const graph=new Map()
-function sourceOf(id){
-  if(id.startsWith('..')||path.isAbsolute(id))throw Error('Invalid package path '+id)
-  return read('miniprogram/'+id+'.js').replace(/require\(['"](\.[^'"]+)['"]\)/g,(_,ref)=>{
-    const dep=path.posix.normalize(path.posix.join(path.posix.dirname(id),ref))
-    if(!graph.has(dep))graph.set(dep,sourceOf(dep))
-    return 'require('+JSON.stringify(dep)+')'
-  })
+function render({optionalArt=false,mock=''}={}){
+  const graph=new Map()
+  function sourceOf(id){
+    if(id.startsWith('..')||path.isAbsolute(id))throw Error('Invalid package path '+id)
+    if(mock&&id==='catalog/config')return mock
+    return read('miniprogram/'+id+'.js').replace(/require\(['"](\.[^'"]+)['"]\)/g,(_,ref)=>{
+      const dep=path.posix.normalize(path.posix.join(path.posix.dirname(id),ref))
+      if(!graph.has(dep))graph.set(dep,sourceOf(dep))
+      return 'require('+JSON.stringify(dep)+')'
+    })
+  }
+  const controller=sourceOf('pages/today/index')
+  const source=Array.from(graph,([id,js])=>
+    'modules['+JSON.stringify(id)+']=((module)=>{\n'+js+'\nreturn module.exports\n})({exports:{}})'
+  ).join(';\n')
+  const sheet=page('index.wxml').replace('<include src="./cards.wxml"/>',page('cards.wxml')).replace('<include src="./mine.wxml"/>',page('mine.wxml'))
+  const {compile}=require('./wxml.cjs')
+  const css=[read('miniprogram/styles/d.wxss'),page('cards.wxss'),page('mine.wxss'),page('index.wxss')].join('\n')
+    .replace(/@import[^;]+;/g,'').replace(/^page\s*\{/gm,'body{').replace(/([\d.]+)rpx/g,(_,v)=>Number(v)/100+'rem')
+  const assets={}
+  for(const id of ['portraits/home','portraits/reading',...'logo today today-on records mine mine-on forward sun sunrise swap moon back copy-white clock'.split(' ').map(i=>'icons/'+i),
+    ...'calendar camera tea tomato pan bowl branch flowers moon diary lock'.split(' ').map(i=>'spot/'+i)]){
+    const url='/assets/'+id+'.png'
+    if(optionalArt&&!fs.existsSync('miniprogram'+url))continue
+    assets[url]='data:image/png;base64,'+fs.readFileSync('miniprogram'+url).toString('base64')
+  }
+  for(const file of optionalArt&&!fs.existsSync('miniprogram/plates')?[]:fs.readdirSync('miniprogram/plates')){
+    if(file.endsWith('.png'))assets['/plates/'+file]='data:image/png;base64,'+fs.readFileSync('miniprogram/plates/'+file).toString('base64')
+  }
+  const result=read('design/demo/template.html').replace('/*STYLES*/',()=>css)
+    .replace('/*MODULES*/',()=>source).replace('/*ART*/',()=>JSON.stringify(assets))
+    .replace('/*RENDER*/',()=>compile(sheet)).replace('/*PAGE*/',()=>controller)
+  return result
 }
-const controller=sourceOf('pages/today/index')
-const source=Array.from(graph,([id,js])=>
-  'modules['+JSON.stringify(id)+']=((module)=>{\n'+js+'\nreturn module.exports\n})({exports:{}})'
-).join(';\n')
-const sheet=page('index.wxml').replace('<include src="./cards.wxml"/>',page('cards.wxml')).replace('<include src="./mine.wxml"/>',page('mine.wxml'))
-const {compile}=require('./wxml.cjs')
-const css=[read('miniprogram/styles/d.wxss'),page('cards.wxss'),page('mine.wxss'),page('index.wxss')].join('\n')
-  .replace(/@import[^;]+;/g,'').replace(/^page\s*\{/gm,'body{').replace(/([\d.]+)rpx/g,(_,v)=>Number(v)/100+'rem')
-const assets={}
-for(const id of ['portraits/home','portraits/reading',...'logo today today-on records mine mine-on forward sun sunrise swap moon back copy-white clock'.split(' ').map(i=>'icons/'+i),
-  ...'calendar camera tea tomato pan bowl branch flowers moon diary lock'.split(' ').map(i=>'spot/'+i)]){
-  const url='/assets/'+id+'.png'
-  assets[url]='data:image/png;base64,'+fs.readFileSync('miniprogram'+url).toString('base64')
+if(require.main===module){
+  fs.writeFileSync('design/demo/index.html',render())
+  console.log('Built design/demo/index.html')
 }
-for(const file of fs.readdirSync('miniprogram/plates')){
-  if(file.endsWith('.png'))assets['/plates/'+file]='data:image/png;base64,'+fs.readFileSync('miniprogram/plates/'+file).toString('base64')
-}
-const result=read('design/demo/template.html').replace('/*STYLES*/',()=>css)
-  .replace('/*MODULES*/',()=>source).replace('/*ART*/',()=>JSON.stringify(assets))
-  .replace('/*RENDER*/',()=>compile(sheet)).replace('/*PAGE*/',()=>controller)
-fs.writeFileSync('design/demo/index.html',result)
-console.log('Built design/demo/index.html')
+module.exports={render}

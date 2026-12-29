@@ -95,8 +95,5 @@ const {courses}=require('./courses')
 // 原有主食组合保留给早餐；午晚餐只使用有独立分类和做法的菜。
 const catalog=all.filter(m=>m.slots.includes('snack')||m.slots.includes('breakfast')).concat(courses)
 const foods=Array.from(new Set(catalog.reduce((tags,r)=>tags.concat(r.tags),[])))
-function copyText(meal){
-  return [meal.title+'（'+(meal.people||1)+' 人份）','食材','• '+meal.ingredients.join('\n• '),'做法',
-    ...meal.steps.map((s,i)=>(i+1)+'. '+s)].join('\n')
-}
+const {copyText}=require('./copy')
 module.exports={all,catalog,foods,copyText}

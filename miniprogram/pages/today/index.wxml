@@ -1,6 +1,9 @@
-<view wx:if="{{!ready}}" class="d-sheet">
-  <view>{{catalogError ? '菜谱暂不可用' : '正在获取菜谱…'}}</view>
-  <button wx:if="{{catalogError}}" class="d-btn" bindtap="loadCatalog">重试</button>
+<view wx:if="{{!ready}}" class="home catalogGate">
+  <image class="catalogMark" src="/assets/spot/bowl.png" mode="aspectFit"/>
+  <view class="catalogTitle">{{remote?catalogNote:catalogError?'菜谱暂不可用':'正在获取菜谱…'}}</view>
+  <view wx:if="{{catalogError}}" class="small">你的家庭设置仍然保留</view>
+  <button wx:if="{{catalogError}}" class="d-btn" bindtap="loadCatalog">重新获取菜谱</button>
+  <button class="link" bindtap="settings">查看我的设置 ›</button>
 </view>
 <view wx:if="{{ready && reviewRequired}}" class="home d-sheet">
   <view>本机设置未能完整读取，请核对饮食忌口。确认前暂停推荐。</view>
@@ -23,6 +26,7 @@
     <view class="welcome">先把这一顿吃舒服，<view>其他事晚一点再说。</view></view>
   </view>
   <view class="paper">
+    <button wx:if="{{offline}}" class="offlineNote" bindtap="directoryStatus">离线只读 · 点此重新核对菜谱 ›</button>
     <view class="monthBar">
       <text class="month">{{month}}月</text>
       <button class="link" bindtap="jump">{{date===today?'看明天':'回今天'}} <text class="arrow">›</text></button>

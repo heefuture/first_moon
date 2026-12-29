@@ -1,0 +1,10 @@
+{
+  "name": "moon-catalog",
+  "version": "0.3.4",
+  "private": true,
+  "main": "index.js",
+  "description": "Read-only recipe snapshot endpoint for an isolated First Moon test environment.",
+  "dependencies": {
+    "@cloudbase/node-sdk": "4.3.0"
+  }
+}

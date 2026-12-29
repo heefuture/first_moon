@@ -53,6 +53,7 @@
           <block wx:if="{{panel==='storage'}}">记住我的选择</block>
           <block wx:if="{{panel==='privacy'}}">你的信息用在哪里</block>
           <block wx:if="{{panel==='about'}}">初月 · 每日陪伴</block>
+          <block wx:if="{{panel==='catalog'}}">菜谱版本</block>
         </view>
       </view>
       <block wx:if="{{panel==='kitchen'}}">
@@ -137,7 +138,17 @@
         <view class="mineHelp">开启后，这台设备会记住月子开始日期、饮食偏好、家庭用餐设置、食材库存、近期餐单和换菜反馈。位置、天气和照片不会写入这份记录。</view>
         <view class="mineHint">关闭并保存时，会先请你确认清除本机记录。</view>
       </view>
+      <view class="mineDetails" wx:if="{{panel==='catalog'}}">
+        <view class="mineTopic">{{versionLabel}}</view>
+        <view class="mineHelp">{{checking?'正在检查更新…':catalogNote}}</view>
+        <view class="mineHint">测试菜谱尚未审校。更新后如有菜品发生变动，请重新确认。</view>
+        <button class="d-btn" disabled="{{checking}}" bindtap="directoryStatus">检查更新</button>
+      </view>
       <view class="mineDetails" wx:if="{{panel==='privacy'}}">
+        <block wx:if="{{remote}}">
+          <view class="mineTopic">菜谱与图片</view>
+          <view class="mineHelp">只请求公共目录和所需图片，并缓存在本机。即使未开启家庭设置保存，也会保留公共缓存和撤回记录。</view>
+        </block>
         <view class="mineTopic">用餐与家庭信息</view>
         <view class="mineHelp">日期、饮食偏好、家庭设置、食材库存、近期餐单与换菜反馈用于在本机搭配餐单。默认仅本次使用有效，可在「本机保存」中管理。</view>
         <view class="mineTopic">城市与天气</view>
@@ -152,7 +163,7 @@
         <view class="mineHint">试用版 · 菜谱尚未经过专业审校，特殊饮食请遵循医嘱。</view>
       </view>
     </view>
-    <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy'}}">
+    <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy' && panel!=='catalog'}}">
       <button class="d-btn" bindtap="confirmMine">{{panel==='exclude'||panel==='prefer'?'保存选择 · 已选 '+pickCount+' 种':panel==='inventory'?'保存库存 · 已填 '+stockCount+' 种':panel==='start'?'保存日期':'保存设置'}}</button>
     </view>
   </block>

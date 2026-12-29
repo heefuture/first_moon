@@ -4,7 +4,9 @@
 
 ## 本地验证
 
-当前版本为 [P3.3 微信端本地联调](docs/19-微信端联调.md)。小程序首页使用 150 份试做稿和家庭配餐引擎。进入「我的」可以设置家庭人数、灶眼、时间、库存和忌口。午晚餐可逐道换菜，查看全家份量和备餐清单。仅有公开源码时，可直接运行下方测试验证页面逻辑。
+当前版本为 [P3.4 云端菜谱与本地模拟](docs/20-云端菜谱.md)。运行 `node scripts/delivery.cjs`，再打开 `design/demo/delivery.html`，可以在首页操作更新、撤回、回滚、暂停、断网与分块中断。模拟无需微信账号，公开源码不含插画。测试云函数从单独的测试环境读取目录，尚未部署。
+
+[P3.3 微信端本地联调](docs/19-微信端联调.md) 的入口也保留在工程根目录。小程序首页使用 150 份试做稿和家庭配餐引擎。进入「我的」可以设置家庭人数、灶眼、时间、库存和忌口。午晚餐可逐道换菜，查看全家份量和备餐清单。
 
 [P3.2 家庭配餐与 42 天版本对照](docs/18-家庭配餐对照.md) 仍可独立体验。在项目根目录运行 `node scripts/season.cjs` 后打开 `design/demo/season.html`。点「42 天版本对照」逐日检查新旧菜单。没有本地图稿时以类别占位。
 
@@ -15,6 +17,8 @@
 使用 Node.js 24，以下命令无需安装依赖。下发测试会临时监听本机回环地址。
 
 ```sh
+node scripts/delivery.cjs
+node --test scripts/release.test.cjs scripts/sync.test.cjs scripts/images.test.cjs scripts/delivery.test.cjs scripts/versions.test.cjs
 node --test scripts/mini.test.cjs scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
 node --test scripts/family.test.cjs scripts/timing.test.cjs scripts/family-drafts.test.cjs
 node --test scripts/season.test.cjs scripts/season-drafts.test.cjs
@@ -29,9 +33,9 @@ node scripts/staging.cjs local
 
 ## 源码范围
 
-- `miniprogram/` 包含微信端界面和共享配餐引擎，运行时优先使用本地试做稿。
+- `miniprogram/` 包含微信端界面、共享配餐引擎、版本校验和菜图缓存。根工程默认离线，另行构建的云测试工程禁止退回内置菜单。
 - `planner/` 保留引擎兼容入口、受控场景和 42 天对照。
 - `workshop/` 包含内部录入与审校工具的源码。
-- `staging/` 和 `cloudfunctions/moonCatalogTest/` 使用独立模拟数据验证只读下发。
+- `cloudfunctions/moonCatalog/` 是 P3.4 只读目录函数。使用构建脚本打包共享校验代码。旧版 `cloudfunctions/moonCatalogTest/` 仅用于 P2 模拟渠道。
 
 公开仓库仅跟踪源码、开发样例与测试。微信实际配置、图片素材、内部工作台数据、授权台账、生成预览和交付包不随代码分发。完整界面、素材预检与工作台数据测试需要本地配套资料。完整开发目录保留 `项目指南.md` 作为内部入口。

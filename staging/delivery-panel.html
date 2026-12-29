@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>初月 · 菜谱下发联调</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 25% 20%,#fffaf5,#faede3 72%);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#452b1d}
+main{min-height:100dvh;display:grid;place-content:center;grid-template-columns:minmax(340px,410px) minmax(330px,390px);align-items:center;gap:clamp(25px,6vw,96px);padding:30px}
+aside{max-width:420px}.brand{color:#a34425;font-weight:630;letter-spacing:2px;display:flex;align-items:center;gap:12px}
+.brand:before{content:"";width:20px;height:20px;background:#ec693c;border-radius:50%;mask:radial-gradient(circle at 86% 33%,transparent 9px,#000 10px)}
+h1{font:600 37px/1.4 "Songti SC",SimSun,serif;margin:14px 0}p{margin:10px 0 22px;color:#795340}
+.card{border-radius:23px;background:#fffdfbe6;border:1px solid white;padding:21px 22px;margin:16px 0;box-shadow:0 9px 40px #a85e3507}
+.top,.row{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#version{font-size:19px;font-weight:600}#status{border-radius:24px;padding:3px 11px;background:#e8efdf;color:#4a603b;font-size:13px}
+#status.issue{color:#a34224;background:#ffe7d8}
+#dish{margin-top:15px;font-size:15px;color:#98441e}#counts{margin:10px 0 0;color:#835643;font-size:13px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer;min-height:44px;font:inherit;border:1px solid #f1dacc;background:#fffaf5;border-radius:15px;color:#86381c;transition:background .2s}
+button:hover{background:#ffe4cf}button:disabled{opacity:.53;cursor:default}
+.primary{background:#ca4927;border-color:#ca4927;color:white}.primary:hover{background:#ad3f20}
+#event{margin:19px 0 9px;padding-left:12px;border-left:3px solid #e8875d;color:#794b36;font-size:14px;min-height:47px}
+small{color:#805e4b}iframe{display:block;width:100%;height:clamp(615px,calc(100dvh - 60px),844px);border:6px solid #fffaf6;border-radius:30px;box-shadow:0 18px 60px #74391f1e;background:#fffbf6}
+@media(max-width:770px){main{display:flex;flex-direction:column;padding:18px 12px;gap:20px}iframe{max-width:390px;height:780px}h1{font-size:29px}aside{width:100%}.card{margin:11px 0;padding:16px}p{font-size:14px;margin:0 0 14px}}
+</style>
+<main>
+<aside>
+  <div class="brand">初月 · 本地模拟</div>
+  <h1>菜谱更新与撤回</h1>
+  <p>先打开一份午餐，试着更新或撤回主菜。观察首页、已选菜单和菜图如何变化。</p>
+  <section class="card">
+    <div class="top"><span id="version">正在读取菜谱</span><span id="status">核对中</span></div>
+    <div id="dish"></div>
+    <div id="counts"></div>
+  </section>
+  <div class="controls">
+    <button class="primary" data-action="update">更新午餐主菜</button>
+    <button data-action="remove">撤回午餐主菜</button>
+    <button data-action="rollback">回滚至初版</button>
+    <button data-action="pause">暂停下发</button>
+    <button data-action="offline">模拟断网</button>
+    <button data-action="expire">快进 5 分钟</button>
+    <button data-action="interrupted">模拟分块中断</button>
+    <button data-action="check">重新检查</button>
+  </div>
+  <div id="event" role="status">首次加载会核对两次版本，分 6 块读取 150 份试做稿。试试重新检查。</div>
+  <small>变更只在此页面生效，刷新后复原。未连接微信云端。</small>
+</aside>
+<iframe title="初月小程序本地模拟"></iframe>
+</main>
+<script>
+'use strict'
+/*SERVER*/
+const el=id=>document.getElementById(id)
+let page=null,busy=false
+const btn=action=>document.querySelector('[data-action="'+action+'"]')
+const meat=()=>page&&page.data.rows.find(x=>x.slot==='lunch')?.meals.find(x=>x.course==='meat')
+function refresh(){
+  const s=sim.stats()
+  const food=meat()
+  const state=s.offline?'离线':s.state==='paused'?'已暂停':page?.data.catalogError?'待重试':busy?'核对中':'已连接'
+  el('version').textContent=page?.data.ready?page.data.versionLabel:s.releaseId
+  el('status').textContent=state
+  el('status').className=state==='已连接'?'':'issue'
+  el('dish').textContent=(food?'午餐 · '+food.title:'暂无可用菜单')+'　已撤回 '+s.blocked.length+' 道'
+  el('counts').textContent='累计核对 '+s.heads+' 次　分块 '+s.parts+' 次　取图 '+s.images+' 次'
+  btn('offline').textContent=s.offline?'恢复网络':'模拟断网'
+  btn('pause').textContent=s.state==='paused'?'恢复下发':'暂停下发'
+  for(const b of document.querySelectorAll('button')){
+    const a=b.dataset.action
+    b.disabled=busy||!page||(['update','remove','interrupted'].includes(a)&&!food)||
+      (a==='rollback'&&(s.generation===1||s.state==='paused'))||(s.offline&&!['offline','expire','check'].includes(a))
+  }
+}
+let pending=false
+function queue(){
+  if(pending)return
+  pending=true
+  setTimeout(()=>{pending=false;refresh()},65)
+}
+const sim=sandbox(/*ITEMS*/,{notify:queue})
+window.lab={...sim,attach(p){page=p;queue()}}
+const messages={
+  update:'已修改本版午餐主菜的名称、步骤和图片版本，模拟图使用原有插画。涉及改动的选择请重新确认。',
+  remove:'主菜已撤回。已打开的旧详情会关闭，菜单重新配餐。',
+  rollback:'初版内容已按新代次下发，仍保留撤回名单。',
+  pause:'已暂停下发，菜谱、换菜和复制入口同时关闭。',
+  resume:'已恢复下发，重新核对后的菜单可以继续使用。',
+  interrupted:'已在第 2 块模拟中断。新旧数据都不会混用，点「重新检查」取回完整菜单。'
+}
+async function action(a){
+  if(busy)return
+  busy=true;refresh()
+  try{
+    const before=sim.stats()
+    if(a==='pause'&&before.state==='paused')a='resume'
+    sim.act(a,meat()?.id)
+    const ok=await page.syncDirectory()
+    const s=sim.stats()
+    el('event').textContent=s.offline?(page.data.ready?'断网后暂时可以查看菜单。试试确认、复制或快进 5 分钟。':'有效期已过或没有可用缓存。恢复网络后可重新核对。'):
+      messages[a]||(ok?'本次核对 '+(s.heads-before.heads)+' 次，获取 '+(s.parts-before.parts)+' 个分块。':page.data.catalogNote)
+  }catch(e){el('event').textContent='操作未完成，请重新检查。'}
+  finally{busy=false;refresh()}
+}
+document.querySelector('.controls').addEventListener('click',e=>{if(e.target.dataset.action)action(e.target.dataset.action)})
+refresh()
+document.querySelector('iframe').srcdoc=/*PREVIEW*/
+</script>
+</html>

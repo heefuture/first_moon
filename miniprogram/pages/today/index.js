@@ -3,13 +3,14 @@ const {pictureKey,resolvePicture}=require('../../recipes/pictures')
 const {copyText}=require('../../recipes/generate')
 const {catalog}=require('../../engine/season')
 const menu=require('./menu')
+const {remote,methods}=require('./delivery')
 const {foods,items,reasonRows}=menu
 const {asIds,toggleId,choices,weekOf,shiftDate}=require('../../recipes/selection')
 const sets=require('../../recipes/sets')
 const {dateAt,dayOf,stage}=require('../../recipes/plan')
 const weather=require('../../recipes/weather')
 const publication=require('../../recipes/publication')
-const {trial}=publication
+const trial=publication.trial&&!remote
 const thumbnails=Object.create(null)
 for(const meal of catalog){
   const key=pictureKey(meal)
@@ -37,13 +38,17 @@ function timeSlot(now){
   return h<10?'breakfast':h<15?'lunch':'dinner'
 }
 Page({
+  ...methods,
   data:{
+    remote,checking:false,offline:false,versionLabel:remote?'待核对':'本机试用版',catalogNote:'正在核对菜谱版本…',
     today:'',day:0,stage:'',trial,ready:trial,catalogError:false,rows:[],sheet:'',quick:false,start:'',saved:false,
     weatherText:'选择城市',city:'',cities:weather.names,status:'',busy:false,reviewRequired:false,
     filters:[],options:[],detailMeals:[],remember:false,week:[],photoUrl:''
   },
   onLoad(){
     this.done={}
+    this.directorySeq=0
+    this.menu=remote?null:menu
     this.broken=new Set()
     this.seq=0
     this.profile=menu.restore()
@@ -54,9 +59,9 @@ Page({
       if(stored && Array.isArray(stored.exclude) && Array.isArray(stored.prefer) && stored.choices){
         const missing=new Set()
         const onMissing=d=>{if(d>=dateAt()&&d<=shiftDate(dateAt(),7))missing.add(d.slice(5))}
-        try{this.profile=menu.restore(stored,{onMissing})}
+        try{this.profile=menu.restore(stored,{onMissing,defer:remote})}
         catch(_){
-          this.profile=menu.restore(stored,{review:true,onMissing})
+          this.profile=menu.restore(stored,{review:true,onMissing,defer:remote})
           this.setData({reviewRequired:true})
         }
         if(missing.size)message(Array.from(missing).join('、')+' 有旧菜谱已下架，请重新选菜')
@@ -64,9 +69,10 @@ Page({
       }else if(stored)this.setData({reviewRequired:true})
     }catch(_){this.setData({reviewRequired:true})}
     if(trial)this.refresh()
-    else this.loadCatalog()
+    else return this.loadCatalog()
   },
   async loadCatalog(){
+    if(remote)return this.syncDirectory()
     this.setData({catalogError:false})
     try{
       await publication.load()
@@ -76,12 +82,25 @@ Page({
   },
   onShow(){
     if(!this.profile)return
+    if(this.hidden&&remote&&!this.data.checking)this.syncDirectory()
+    this.hidden=false
     this.checkTime()
-    if(!this.timer)this.timer=setInterval(()=>this.checkTime(),60000)
+    if(!this.timer)this.timer=setInterval(()=>{
+      this.checkTime()
+      if(remote&&!this.data.checking)this.syncDirectory()
+    },60000)
   },
-  onHide(){clearInterval(this.timer);this.timer=null},
-  onUnload(){this.onHide();this.seq++},
+  onHide(){this.hidden=true;clearInterval(this.timer);this.timer=null},
+  onUnload(){
+    this.onHide()
+    this.seq++
+    this.directorySeq++
+    this.unloaded=true
+    clearTimeout(this.leaseTimer)
+    if(this.directory){this.directory.client.cancel();this.directory.images.dispose()}
+  },
   checkTime(){
+    if(remote&&!this.canRead())return true
     if(!this.data.ready||this.data.reviewRequired)return false
     const expired=this.live && !weather.validWeather(this.live)
     if(this.data.today!==dateAt() || expired){
@@ -102,11 +121,22 @@ Page({
     return false
   },
   persist(){
+    if(remote&&this.menu){
+      const versions={}
+      for(const day of Object.values(this.profile.choices)){
+        for(const ids of Object.values(day))for(const id of asIds(ids)){
+          const m=this.menu.find(id)
+          if(m)versions[id]=m.revision
+        }
+      }
+      this.profile.versions=versions
+    }
     if(!this.data.saved)return
     try{wx.setStorageSync(CACHE,this.profile)}catch(_){message('保存失败，请下次重新核对忌口')}
   },
   refresh(){
     if(this.data.reviewRequired)return
+    if(!this.canRead()){this.persist();return}
     const today=dateAt()
     const date=this.date||today,p=this.profile
     let day=0
@@ -115,10 +145,10 @@ Page({
       if(d<shiftDate(today,-3)||d>shiftDate(today,7))delete p.choices[d]
     }
     if(!weather.validWeather(this.live))this.live=null
-    this.ctx=menu.context(p,date,day,date===today?this.live:null)
+    this.ctx=this.menu.context(p,date,day,date===today?this.live:null)
     const kept=this.preserved[date]
     const stamp=JSON.stringify(this.ctx)
-    this.plan=menu.calculate(this.ctx,kept&&kept.stamp===stamp?kept.ids:{})
+    this.plan=this.menu.calculate(this.ctx,kept&&kept.stamp===stamp?kept.ids:{})
     const {rows}=this.plan
     let dropped=false
     for(const row of rows){
@@ -153,6 +183,10 @@ Page({
     })})
   },
   art(m){
+    if(remote){
+      if(!m||!this.menu||!this.directory)return ''
+      return this.directory.images.resolve(this.menu.find(m.id))||'/assets/spot/bowl.png'
+    }
     return resolvePicture(m,thumbnails,this.broken)
   },
   selectDate(e){
@@ -165,6 +199,7 @@ Page({
   jump(){this.selectDate({currentTarget:{dataset:{date:this.data.date===dateAt()?dateAt(Date.now(),1):dateAt()}}})},
   today(){this.selectDate({currentTarget:{dataset:{date:dateAt()}}})},
   record(){
+    if(!this.canRead()){message("请先联网核对菜谱");return}
     this.fromMine=this.data.sheet==='settings'
     if(this.fromMine&&wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 今天吃什么'})
     this.setData({sheet:'record',recordRows:this.data.rows.filter(r=>r.locked)
@@ -209,6 +244,7 @@ Page({
         {key:'about',name:'关于初月',icon:'moon'}
       ]}
     ]
+    if(remote)groups[2].rows.unshift({key:'catalog',name:'菜谱版本',icon:'bowl',value:this.data.versionLabel})
     const selected=groups.reduce((all,g)=>all.concat(g.rows),[]).find(v=>v.key===panel)
     const mineDay=p.start&&p.start<=today?dayOf(p.start,today):0
     this.setData({sheet:'settings',mineGroups:groups,mineDay,panel,
@@ -223,12 +259,12 @@ Page({
     if(key==='quick'){
       this.draft.quick=!this.draft.quick
       this.save()
-    }else if(['start','kitchen','inventory','exclude','prefer','storage','privacy','about'].includes(key)){
+    }else if(['start','kitchen','inventory','exclude','prefer','storage','privacy','about','catalog'].includes(key)){
       this.showMine(key)
     }
   },
   mineBack(){
-    if(this.data.reviewRequired){this.setData({sheet:''});return}
+    if(this.data.reviewRequired&&this.data.ready){this.setData({sheet:''});return}
     if(this.data.panel){this.showMine();return}
     this.draft=null
     this.setData({sheet:''})
@@ -382,6 +418,7 @@ Page({
     this.refresh()
   },
   detail(e){
+    if(!this.canRead())return
     const row=this.data.rows.find(r=>r.slot===e.currentTarget.dataset.slot)
     if(row&&row.meal)this.showRecipes(row.meals,'')
   },
@@ -413,9 +450,12 @@ Page({
     if(this.data.sheet==='detail')this.focusRecipe(Number(e.currentTarget.dataset.index))
   },
   copy(){
+    if(!this.canRead()||!this.data.detailMeals.length)return
+    const start=this.visibleItems,view=this.recipes
     const content=this.data.detailMeals.map(copyText).join('\n\n')
-    wx.showModal({title:'复制所选做法',content,confirmText:'复制',success:res=>{
-      if(res.confirm)wx.setClipboardData({data:content,fail:()=>message('未能复制，可长按选择文字')})
+    wx.showModal({title:'复制所选做法',content:remote?'联网核对当前菜谱后，将做法和食材用量复制到剪贴板。':content,confirmText:'复制',success:res=>{
+      if(res.confirm&&(!remote||start===this.visibleItems&&view===this.recipes&&this.data.sheet==='detail'))
+        return this.verifyChoice(()=>wx.setClipboardData({data:content,fail:()=>message('未能复制，可长按选择文字')}))
     }})
   },
   swap(e){
@@ -428,7 +468,7 @@ Page({
     this.active=slot
     this.render(this.data.rows)
     if(sets.isSet(slot)){this.startSet(row);return}
-    this.pool=row.meals.concat(menu.candidates(this.plan,this.ctx,slot))
+    this.pool=row.meals.concat(this.menu.candidates(this.plan,this.ctx,slot))
     this.selected=row.meals.map(m=>m.id)
     this.count=Math.max(4,this.selected.length)
     this.setData({sheet:'swap',changing:slot,swapTitle:row.label,hadChoice:row.locked})
@@ -447,7 +487,7 @@ Page({
     const changed=sets.changes(this.original,this.working)
     const slot=this.data.changing
     const locks={...this.ctx.locks,[slot]:this.working.map(m=>m.id)}
-    this.previewPlan=changed.length||this.autoDraft?menu.calculate({...this.ctx,locks},menu.snapshot(this.data.rows,slot)):this.plan
+    this.previewPlan=changed.length||this.autoDraft?this.menu.calculate({...this.ctx,locks},this.menu.snapshot(this.data.rows,slot)):this.plan
     const row=this.previewPlan.rows.find(r=>r.slot===slot)
     this.working=row.meals.slice()
     const courseRows=sets.categories.map(({key,label})=>{
@@ -463,7 +503,7 @@ Page({
     const key=e.currentTarget.dataset.key
     const course=this.data.courseRows.find(c=>c.key===key)
     if(!course||!course.canSwap)return
-    this.substitutes=menu.candidates(this.previewPlan,this.ctx,this.data.changing+'.'+key)
+    this.substitutes=this.menu.candidates(this.previewPlan,this.ctx,this.data.changing+'.'+key)
     this.setData({sheet:'course',courseKey:key,courseLabel:key==='meat'&&this.ctx.soyMain?'主菜':course.label,currentDish:course.meal.title,
       reasonRows,reason:this.changeReasons[key]||'',
       replacements:this.substitutes.map(m=>({id:m.id,title:m.title,method:m.method,minutes:m.minutes,
@@ -502,10 +542,10 @@ Page({
     const slot=this.data.changing,locks={...this.ctx.locks}
     delete locks[slot]
     const ctx={...this.ctx,locks}
-    const row=menu.calculate(ctx).rows.find(r=>r.slot===slot)
-    const other=menu.snapshot(this.data.rows,slot)
+    const row=this.menu.calculate(ctx).rows.find(r=>r.slot===slot)
+    const other=this.menu.snapshot(this.data.rows,slot)
     const used=Object.keys(other).reduce((all,k)=>all.concat(other[k]),[])
-    return row.meals.some(m=>used.includes(m.id))?menu.calculate(ctx,other).rows.find(r=>r.slot===slot):row
+    return row.meals.some(m=>used.includes(m.id))?this.menu.calculate(ctx,other).rows.find(r=>r.slot===slot):row
   },
   resetSet(){
     if(this.data.sheet!=='set'||this.checkTime())return
@@ -514,15 +554,16 @@ Page({
     this.autoDraft=true
     this.paintSet()
   },
-  confirmSet(){
+  confirmSet(){return this.verifyChoice(()=>this.applySet())},
+  applySet(){
     if(this.data.sheet!=='set'||this.checkTime()||!this.working.length)return
     const slot=this.data.changing
     const meals=this.working
-    if(meals.some(m=>!menu.eligible(m,this.ctx))){
+    if(meals.some(m=>!this.menu.eligible(m,this.ctx))){
       this.close();this.refresh();message('菜谱已变化，请重新选菜');return
     }
-    if(this.autoDraft){this.unlock();return}
-    this.profile.feedback=menu.recordChanges(this.ctx,slot,this.original,meals,this.changeReasons)
+    if(this.autoDraft){this.applyUnlock();return}
+    this.profile.feedback=this.menu.recordChanges(this.ctx,slot,this.original,meals,this.changeReasons)
     this.saveMeals(slot,meals)
     message(this.data.swapTitle+'已确认')
   },
@@ -534,9 +575,9 @@ Page({
   },
   keepOtherMeals(slot,restored){
     const {date,day,weather}=this.ctx
-    const ids=menu.snapshot(this.data.rows,slot)
+    const ids=this.menu.snapshot(this.data.rows,slot)
     if(restored)ids[slot]=restored.meals.map(m=>m.id)
-    const stamp=JSON.stringify(menu.context(this.profile,date,day,weather))
+    const stamp=JSON.stringify(this.menu.context(this.profile,date,day,weather))
     this.preserved[date]={stamp,ids}
     this.refresh()
   },
@@ -552,15 +593,17 @@ Page({
     this.selected=toggleId(this.selected,item.id)
     this.paintChoices()
   },
-  confirm(){
+  confirm(){return this.verifyChoice(()=>this.applyChoices())},
+  applyChoices(){
     if(this.checkTime()||!this.selected.length)return
     const slot=this.data.changing
-    const pool=this.pool.filter(m=>menu.eligible(m,this.ctx))
+    const pool=this.pool.filter(m=>this.menu.eligible(m,this.ctx))
     const meals=this.selected.map(id=>pool.find(m=>m.id===id)).filter(Boolean)
     if(meals.length!==this.selected.length){this.close();this.refresh();message('菜谱已变化，请重新选择');return}
     this.saveMeals(slot,meals)
   },
-  unlock(){
+  unlock(){return this.verifyChoice(()=>this.applyUnlock())},
+  applyUnlock(){
     if(this.checkTime())return
     const slot=this.data.changing
     delete this.ctx.locks[slot]
@@ -580,6 +623,10 @@ Page({
   },
   coverError(e){
     const {id,src}=e.currentTarget.dataset
+    if(remote){
+      if(this.directory&&src)this.directory.images.fail(src)
+      return
+    }
     const row=this.data.rows.find(r=>r.meal&&r.meal.id===id)
     const url=src||(row&&row.meal.cover)
     if(!id||!url||this.broken.has(url))return
