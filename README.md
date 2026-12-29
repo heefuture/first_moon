@@ -4,12 +4,18 @@
 
 ## 本地验证
 
-查看 [P3 动态配餐与九个场景](docs/16-动态配餐.md)。运行下方命令后打开 `design/demo/scenarios.html`，可以切换场景、查看每道菜的得分依据和单独换菜。无本地图稿时以类别占位。
+优先体验 [P3.1 家庭配餐与 42 天对照](docs/17-家庭配餐.md)。在项目根目录运行 `node scripts/family.cjs` 后打开 `design/demo/family.html`。可用 66 份试做稿比较家庭人数、库存余量、单灶与双灶用时、换菜反馈，查看备料清单和每道菜的推荐依据。没有本地图稿时以类别占位。
+
+[P3 动态配餐与九个场景](docs/16-动态配餐.md) 仍可通过 `node scripts/scenarios.cjs` 生成，入口为 `design/demo/scenarios.html`。
 
 使用 Node.js 24，以下命令无需安装依赖。下发测试会临时监听本机回环地址。
 
 ```sh
 node --test scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
+node --test scripts/family.test.cjs scripts/timing.test.cjs scripts/family-drafts.test.cjs
+node scripts/family.cjs
+node planner/family-bench.js
+node scripts/family-drafts.cjs
 node scripts/scenarios.cjs
 node scripts/staging.cjs local
 ```

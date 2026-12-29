@@ -17,7 +17,9 @@
 !/docs/
 /docs/*
 !/docs/16-动态配餐.md
+!/docs/17-家庭配餐.md
 /workshop/seed.js
+/workshop/family-data.js
 **/node_modules/
 **/dist/
 **/coverage/

@@ -3,6 +3,7 @@
 // A household exclusion can cover a whole group. A cupboard match must refer to
 // the actual ingredient, not another product from the same group.
 const groups=[
+  ['鱼类','鱼','鲈鱼','鲈鱼肉','鳕鱼','鳕鱼肉'],['虾类','虾','虾仁'],
   ['奶类','牛奶','原味酸奶','酸奶','乳制品'],
   ['鸡蛋','蛋','蛋类','全蛋'],
   ['大豆','北豆腐','豆腐','豆制品','大豆制品'],

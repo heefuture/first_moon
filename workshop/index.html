@@ -16,6 +16,7 @@
 <main>
   <aside id="library" class="sheet">
     <div class="inner"><div class="row"><h2>菜谱库 <small id="count"></small></h2><button class="link" data-act="reset">显示全部</button></div>
+    <button class="widebtn" data-act="expand" id="expand" hidden>加入新试做稿</button>
     <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" aria-label="查找菜谱或食材" placeholder="搜索菜名、食材或编号"></label>
     <div class="filters"><select id="course" aria-label="筛选分类"></select><select id="status" aria-label="筛选审校状态"></select></div></div>
     <nav id="list" aria-label="菜谱列表"></nav>
@@ -34,6 +35,6 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="circle" aria-label="关闭" data-act="close">×</button></div><div id="dialog"></div></dialog>
 <input type="file" hidden id="file" accept="application/json,.json">
-<script src="seed.js"></script><script src="validate.js"></script><script src="storage.js"></script><script src="core.js"></script><script src="app.js"></script>
+<script src="seed.js"></script><script src="family-data.js"></script><script src="validate.js"></script><script src="storage.js"></script><script src="core.js"></script><script src="app.js"></script>
 </body>
 </html>

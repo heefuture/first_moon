@@ -1,6 +1,11 @@
 'use strict'
 ;(()=>{
 const C=window.Workshop,seed=window.MOON_SEED
+const additions=window.FAMILY_DRAFTS||[]
+for(const item of additions)seed.art.push({key:item.artKey,label:item.title})
+function pendingDrafts(){
+  return additions.filter(item=>!db.records.some(m=>m.recipeId===item.recipeId||m.sourceRef===item.sourceRef))
+}
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replace(/[&"'<>]/g,c=>({'&':'&amp;','"':'&quot;',"'":'&#39;','<':'&lt;','>':'&gt;'}[c]))
 const names={base:'基本信息',foods:'食材明细',proof:'试做与核算',review:'审校记录'}
@@ -61,6 +66,9 @@ function clearFilters(){
   library()
 }
 function library(){
+  const count=pendingDrafts().length
+  $('expand').hidden=!count
+  $('expand').textContent='加入 '+count+' 份新试做稿'
   const query=$('search').value.toLowerCase().trim(),kind=$('course').value,status=$('status').value
   const arr=db.records.filter(x=>(!kind||kind===x.course)&&(!status||status===phase(x))&&
     [x.recipeId,x.title,...x.ingredients.flatMap(i=>[i.name,i.foodId,i.original,i.compositionRef,i.rightsRef])].some(k=>k.toLowerCase().includes(query)))
@@ -311,6 +319,11 @@ function handle(action,v){
   if(action==='csv')return download('初月-审校清单-'+date()+'.csv',C.csv(db.records,seed,date()),'text/csv;charset=utf-8')
   if(action==='pick'){save();return focusRecord(db.records.find(m=>m.recipeId===v))}
   if(action==='new'){addRows([C.draft(uid())]);document.querySelector('[data-key="title"]').focus();return}
+  if(action==='expand'){
+    const rows=pendingDrafts()
+    if(rows.length)addRows(structuredClone(rows))
+    return
+  }
   if(action==='reset')return clearFilters()
   if(action==='tab')return goTab(v)
   if(action==='save'){if(save(true))toast('草稿已保存到本机');return}
@@ -365,6 +378,7 @@ try{
   shelf=window.openShelf(window.localStorage,shelfKey)
   const loaded=shelf.load()
   db=loaded?C.restore(loaded,seed):C.initial(seed)
+  if(!loaded)db.records.push(...structuredClone(additions))
   $('saved').textContent=loaded?'已保存到本机':'本机自动保存'
 }catch(e){
   let raw=null
@@ -373,7 +387,7 @@ try{
     blocked=true;warning('本机资料无法验证，已停止写入。')
     modal('请保留本机记录','<p>'+esc(e.message)+'</p>'+btn('raw','下载原始记录','solid'));return
   }
-  temporary=true;db=C.initial(seed);warning('浏览器不允许保存，请先导出 JSON 再离开。')
+  temporary=true;db=C.initial(seed);db.records.push(...structuredClone(additions));warning('浏览器不允许保存，请先导出 JSON 再离开。')
 }
 const favorites=['set-meat-tomato-egg','set-staple-pumpkin','set-veg-cabbage','set-soup-gourd','set-meat-chicken']
 if(!db.records.some(x=>x.recipeId.startsWith('local-')))db.records.sort((a,b)=>(favorites.indexOf(a.recipeId)+1||100)-(favorites.indexOf(b.recipeId)+1||100))

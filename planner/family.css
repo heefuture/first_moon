@@ -1,0 +1,63 @@
+
+#controls,.paper{border:1px solid #e8ddce;border-radius:18px;padding:18px 23px;background:linear-gradient(110deg,#fcebd9,#fff9ed 65%,#eff2e0);margin:8px 0 21px}
+.fields{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:end}
+.fields label{font-size:12px;color:#816a53}
+.fields select,.fields button,#body select,#body input:not([type=checkbox]){border-radius:10px;background:#fffefa;border:1px solid #e5dfcf;color:var(--text);min-width:0;font-size:14px;padding:9px 12px}
+.fields button,.fields select{width:100%;height:44px;margin-top:5px}
+.fields button{background:#f5f9f1;color:var(--green);border-color:#cddaca;font-weight:bold}
+#context{font-size:13px;color:#725942;margin-top:12px}
+#context button,#explanation button,#feedback,.link{color:var(--green);font-weight:600}
+#context button{margin-left:10px}
+#scenes{padding:2px 0 9px}
+.mealtitle,.itemhead,.stockrow,.schedule,.markrow,.switchline,.actions,.summarybar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mealtitle{margin-bottom:12px}.mealtitle h2{margin-bottom:0}.time{color:var(--green);background:#e9f1e5;font-size:13px;border-radius:50px;padding:5px 14px;font-weight:600}
+.late,.warning{color:#9d4724;background:#f9e3cd}
+.warning{padding:11px 14px;border-radius:10px;margin:8px 0}
+#alerts p{font-size:13px}
+.type{z-index:1;pointer-events:none}
+#meals article .dish img{height:109px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;background:#f4e8da;color:#9f5937;border-radius:5px;margin-left:6px;font-weight:400;vertical-align:middle}
+.reason{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.short{color:#aa5d33}
+#other{margin:24px 0}
+#explanation{background:#fffdf9;border-color:var(--line)}
+#explanation small{display:block;margin-top:9px}#explanation h3{margin:0}.summarybar{align-items:start}
+#popup{width:min(560px,94vw)}
+#body{margin-top:12px}
+.paper p,dialog p,dialog small,.stockrow label{font-size:13px}
+dialog .solid{margin:12px 0 0}
+#body input[type=number]{width:94px;padding:5px 8px}
+#body select{max-width:65%}
+#body label input[type=checkbox]{margin-right:6px}
+.stockrow{padding:3px 0;border-bottom:1px solid var(--line)}
+.stockrow label{flex:1}.stockrow span{width:38px;font-size:12px;color:var(--light)}
+.inventory{overflow:auto;max-height:43vh;margin:8px 0 10px;padding-right:8px}
+#body input[type=search]{width:100%}
+[hidden]{display:none!important}
+.schedule,.markrow{border-bottom:1px solid var(--line);padding:9px 0;font-size:13px}
+.schedule b{flex:1}
+.schedule span{min-width:88px}
+.schedule i{font-style:normal;width:48px;border-radius:7px;background:var(--pale);color:var(--green);text-align:center}
+.checks{grid-template-columns:repeat(4,1fr);gap:3px}
+.details li{margin-bottom:8px}
+#body th,#body td{font-size:13px;padding:8px 6px}
+#body td:last-child{color:var(--orange)}
+#body th{white-space:nowrap}
+#body summary{font-size:14px;margin:9px 0}
+.actions button{flex:1;margin-top:12px;padding:9px 7px}
+.actions .plain{background:#f6f2e9;border-radius:9px}
+#body .option img{width:62px}#body .option span{min-width:0}
+#toast{position:fixed;bottom:4vh;left:50%;transform:translateX(-50%);background:#334e42;color:#fff;padding:12px 21px;border-radius:12px;max-width:93%;width:max-content;z-index:10}
+@media(max-width:900px){.fields{gap:10px}#meals article .dish img{height:88px}#controls{padding:14px}}
+@media(max-width:700px){
+ header .bar{gap:9px}#feedback,#shop{font-size:12px}#shop{padding:7px 10px}.cap{display:none}
+ .fields{grid-template-columns:1fr 1fr;gap:6px 10px}.fields button,.fields select{height:38px;font-size:13px;padding:6px 8px}
+ #context{font-size:12px}.mealtitle{gap:2px}.mealtitle h2 small{display:none}.time{font-size:12px;padding:4px 9px}
+ .headline h1{font-size:20px}.summarybar{display:block}
+ .checks{grid-template-columns:repeat(3,1fr)}.checks label{font-size:13px}.tag{margin-left:3px}
+ #body th,#body td{font-size:12px;padding:7px 4px}
+ #body .option{gap:6px}
+ #body .option img{width:49px}
+ .option em{font-size:12px}
+ #body .markrow b{font-size:12px}
+}

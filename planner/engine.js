@@ -7,7 +7,7 @@ const category=key=>key.split('.').pop()
 const meal=key=>key.split('.')[0]
 const unique=a=>[...new Set(a)]
 const compare=(a,b)=>a<b?-1:a>b?1:0
-const proteins=['鸡蛋','大豆','鸡肉','猪肉','牛肉']
+const proteins=['鸡蛋','大豆','鸡肉','猪肉','牛肉','鱼类','虾类']
 const version='pilot-3.1'
 function hash(str){
   let h=1
@@ -116,10 +116,15 @@ function summary(x,others,locked){
     soft:m.soft,climate:m.climate,main:m.main,groups:m.groups,needs:m.needs,stock,missing,
     reasons,locked,shared,terms:locked?[]:terms.concat(penalty?[{reason:'同日食材或同餐做法重合',points:-penalty}]:[])}
 }
-function createSimulator(catalog){
+function createSimulator(catalog,policyFactory=null){
   const base=prepare(catalog)
   return function simulate(params,held={}){
     const ctx=context(base,params)
+    // Family policies use the whole tentative menu, including previously
+    // reserved meals. The pilot keeps its original scoring without a policy.
+    const policy=policyFactory?.(params)
+    const value=items=>policy?policy.value(items):0
+    const variant=(candidate,rest)=>marginal(candidate,rest)+(policy?value(rest.concat(candidate)):0)
     const keys=positions.filter(k=>k!=='snack'||params.snack!==false)
     const locks={...held,...params.locks}
     const warnings=[],pools={},rejections={}
@@ -150,7 +155,7 @@ function createSimulator(catalog){
     // For this pilot each course has identical lunch and dinner pools. Different
     // courses are disjoint. Reserving locks first guarantees maximum slot coverage.
     todo.sort((a,b)=>pools[a].length-pools[b].length)
-    let beam=[{total:0,items:fixed}]
+    let beam=[{total:0,items:fixed,bonus:value(fixed)}]
     for(const key of todo){
       const next=[]
       for(const state of beam){
@@ -158,11 +163,12 @@ function createSimulator(catalog){
         for(const candidate of pools[key]){
           if(state.items.some(x=>x.m.id===candidate.m.id))continue
           expanded=true
-          next.push({items:state.items.concat(candidate),total:state.total+marginal(candidate,state.items)})
+          const items=state.items.concat(candidate)
+          next.push({items,total:state.total+marginal(candidate,state.items),bonus:value(items)})
         }
         if(!expanded)next.push(state)
       }
-      next.sort((a,b)=>b.total-a.total)
+      next.sort((a,b)=>b.total+b.bonus-a.total-a.bonus)
       beam=next.slice(0,24)
     }
     const best=beam[0].items,choices={},gaps=[],picked={}
@@ -172,14 +178,18 @@ function createSimulator(catalog){
       let improved=false
       for(let index=fixed.length;index<best.length;index++){
         const here=best[index],others=best.filter(x=>x!==here)
-        let high=marginal(here,others)
+        let high=variant(here,others)
         for(const m of pools[here.key]){
           if(others.some(o=>o.m.id===m.m.id))continue
-          const gain=marginal(m,others)
+          const gain=variant(m,others)
           if(gain>high){best[index]=m;high=gain;improved=true}
         }
       }
       if(!improved)break
+    }
+    if(policy?.repair){
+      const score=items=>items.reduce((sum,item,i)=>sum+marginal(item,items.slice(0,i)),0)
+      policy.repair(best,pools,fixed.length,score)
     }
     for(const key of keys){
       const x=best.find(y=>y.key===key)
@@ -191,11 +201,13 @@ function createSimulator(catalog){
       const others=best.filter(y=>x!==y)
       picked[key]=summary(x,others,fixed.includes(x)&&params.locks?.[key]===x.m.id)
       choices[key]=pools[key].filter(y=>!best.some(v=>v.m.id===y.m.id))
-        .sort((a,b)=>marginal(b,others)-marginal(a,others)||compare(a.m.id,b.m.id))
-        .map(y=>summary(y,others,false))
+        .map(y=>({y,score:variant(y,others)}))
+        .sort((a,b)=>b.score-a.score||compare(a.y.m.id,b.y.m.id))
+        .map(({y})=>summary(y,others,false))
     }
-    return {version,mode:'draft-preview',publishable:false,picked,choices,gaps,warnings,rejections,
+    const result={version,mode:'draft-preview',publishable:false,picked,choices,gaps,warnings,rejections,
       need:ctx.pantry.size?unique(Object.values(picked).flatMap(x=>x.missing)):[]}
+    return policy?policy.finish(result):result
   }
 }
 function replace(simulate,params,before,key,id){

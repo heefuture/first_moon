@@ -10,8 +10,8 @@ const breakfast=new Set([
 ])
 const pilot=catalog.filter(m=>m.course||m.slots.includes('snack')||breakfast.has(m.id)).map(m=>{
   const course=m.course||(breakfast.has(m.id)?'breakfast':'snack')
-  const {id,title,method,minutes,tags,ingredients,climate,soft}=m
-  return {id,title,course,method,minutes,tags,ingredients,climate,soft,art:pictureKey(m)}
+  const {id,title,method,minutes,tags,ingredients,climate,soft,steps}=m
+  return {id,title,course,method,minutes,tags,ingredients,climate,soft,steps,art:pictureKey(m)}
 })
 if(pilot.length!==50||new Set(pilot.map(m=>m.id)).size!==50)throw Error('首批目录改变，请复核后再试算')
 module.exports={pilot}

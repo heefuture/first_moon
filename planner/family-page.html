@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>初月 · 家庭配餐试算</title><style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="bar wrap"><div class="brand">
+<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fce6d5"/><path d="M31 11a15 15 0 1 0 5 21A14 14 0 0 1 31 11" fill="#c06e49"/><path d="M28 29q-1-10 11-11-1 11-11 11M27 26q-7-3-5-11 7 3 5 11" fill="#648477"/></svg>初月</div>
+<div class="cap">家庭配餐　·　66 份试做稿</div>
+<button data-click="log" id="feedback">换菜记录</button><button data-click="bill" class="solid" id="shop">备料清单</button>
+</div></header>
+<main class="wrap">
+<div class="headline"><div><h1>一家人，今天吃什么？</h1><p>按现有食材、用餐人数和厨房时间试算一天的搭配。</p></div><button data-click="more">忌口与偏好</button></div>
+<nav id="scenes" aria-label="切换家庭场景"></nav>
+<section id="controls"><div class="fields">
+<label>用餐人数<select id="people"></select></label>
+<label>同时用灶<select id="burners"><option value="1">单灶</option><option value="2">双灶</option></select></label>
+<label>午晚餐各自目标<select id="limit"></select></label>
+<button data-click="inventory" id="pantry">编辑库存</button>
+</div><div id="context"></div></section>
+<div id="alerts" aria-live="polite"></div>
+<div id="meals"></div>
+<section id="other" class="ends"></section>
+<section class="paper" id="explanation"></section>
+<footer>家常试做 · 每人按一份估算。所有配方、份量、时间与食材标注尚待实测和专业审校。请勿用于医疗决策或严格过敏管理。模拟器不连接微信和云端。</footer>
+</main>
+<dialog id="popup"><div class="bar"><h2 id="heading"></h2><button data-click="close" aria-label="关闭">×</button></div><div id="body"></div></dialog>
+<div id="toast" hidden role="status"></div>
+<script>/*SCRIPT*/</script>
+</body></html>
