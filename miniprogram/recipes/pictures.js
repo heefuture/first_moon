@@ -25,6 +25,7 @@ function pictureKey(meal) {
   if (meal === null || typeof meal !== 'object') return '';
   const id = meal.id;
   if (typeof id !== 'string') return '';
+  if (/^(extra|fast)-[0-9]{2}$/.test(id)) return id;
   if (/^set-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return id;
   if (FRUIT_IDS.has(id)) return id;
 

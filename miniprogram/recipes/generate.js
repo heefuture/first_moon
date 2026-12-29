@@ -96,7 +96,7 @@ const {courses}=require('./courses')
 const catalog=all.filter(m=>m.slots.includes('snack')||m.slots.includes('breakfast')).concat(courses)
 const foods=Array.from(new Set(catalog.reduce((tags,r)=>tags.concat(r.tags),[])))
 function copyText(meal){
-  return [meal.title+'（1 人份）','食材','• '+meal.ingredients.join('\n• '),'做法',
+  return [meal.title+'（'+(meal.people||1)+' 人份）','食材','• '+meal.ingredients.join('\n• '),'做法',
     ...meal.steps.map((s,i)=>(i+1)+'. '+s)].join('\n')
 }
 module.exports={all,catalog,foods,copyText}

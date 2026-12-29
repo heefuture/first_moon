@@ -19,6 +19,7 @@
 !/docs/16-动态配餐.md
 !/docs/17-家庭配餐.md
 !/docs/18-家庭配餐对照.md
+!/docs/19-微信端联调.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

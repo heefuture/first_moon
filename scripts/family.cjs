@@ -17,7 +17,8 @@ function build(items=catalog,comparison=null){
     if(fs.existsSync(file))images[m.art]='data:image/png;base64,'+fs.readFileSync(file).toString('base64')
   }
   const modules=['food','engine','cases','stock','timing','feedback','family','households','structure'].map(name=>
-    'lib["./'+name+'"]=(function(){const module={exports:{}};\n'+read('planner/'+name+'.js')+'\nreturn module.exports})()').join(';\n')
+    'lib["./'+name+'"]=(function(){const module={exports:{}};\n'+
+    read((name==='cases'||name==='households'?'planner/':'miniprogram/engine/')+name+'.js')+'\nreturn module.exports})()').join(';\n')
   const script='const lib={},require=k=>lib[k];\n'+modules+';\nconst payload='+
     JSON.stringify({catalog:items,images,comparison}).replace(/</g,'\\u003c')+';\n'+
     (comparison?read('planner/season-view.js')+'\n':'')+read('planner/family-view.js')

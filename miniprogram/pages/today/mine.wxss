@@ -29,6 +29,7 @@ button.mineBack::after{position:absolute;content:"";top:-11rpx;left:-6rpx;bottom
 .mineRow:active,.mineBack:active{background:#fff4e9}
 .mineIcon{width:105rpx;height:94rpx;flex-shrink:0;margin-right:14rpx}
 .mineLabel{font-size:31rpx;font-weight:600;flex:1;letter-spacing:.6rpx}
+.filterHint{font-weight:400;letter-spacing:0;font-size:23rpx;color:#845847}
 .mineValue{max-width:267rpx;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:28rpx;color:#825e4a}
 .mineChevron{width:35rpx;height:35rpx;margin-left:9rpx;opacity:.87}
 .mineSwitch{display:flex;align-items:center;flex-shrink:0;width:92rpx;box-sizing:border-box;padding:4rpx;border-radius:36rpx;background:#dfd4cc;margin-right:11rpx}
@@ -47,17 +48,56 @@ button.mineBack::after{position:absolute;content:"";top:-11rpx;left:-6rpx;bottom
 .mineHint{font-size:25rpx;margin-top:28rpx;border-top:1px solid #f4e4db;padding-top:22rpx}
 .mineTopic{font-size:34rpx;color:#b44120;margin-bottom:10rpx}
 .mineHelp+.mineTopic{margin-top:32rpx}
-.ingredientGroup{margin-top:19rpx}
-.foodType{display:flex;align-items:center;font-size:29rpx;font-weight:600;margin-bottom:7rpx}
+.ingredientGroup{margin-top:24rpx}
+.foodType{display:flex;align-items:center;font-size:29rpx;font-weight:600;margin-bottom:12rpx}
 .foodTypeArt{width:68rpx;height:58rpx;margin-right:12rpx}
-.mineTags{display:flex;flex-wrap:wrap;gap:14rpx}
-.mineChip{box-sizing:border-box;flex:0 0 calc((100% - 42rpx) / 4);line-height:71rpx;background:#fff6ef;border-radius:24rpx;border:2rpx solid #f5e4d8;text-align:center;font-size:28rpx}
+.mineTags,.timeChoices,.stockGroups{display:flex;flex-wrap:wrap;gap:12rpx}
+.mineChip,.timeChoice,.stockGroup{box-sizing:border-box;flex:0 0 calc((100% - 36rpx) / 4);background:#fff6ef;border-radius:22rpx;border:2rpx solid #f5e4d8;text-align:center;font-size:28rpx;min-height:76rpx}
+.mineChip{position:relative;line-height:1.35;padding:12rpx 6rpx;min-width:0;white-space:normal}
 .mineChip.selected{background:#ffebda;border-color:#e26232;color:#a93414;font-weight:600;position:relative}
 .mineChip.selected::before{content:"✓";position:absolute;right:7rpx;top:1rpx;line-height:28rpx;color:#b83c19;font-size:22rpx}
 .mineChip[disabled]{background:#f6f4f1;color:#94847b;border-color:#eee7e1;text-decoration:line-through}
 .mineField{background:#fff3e9;min-height:102rpx;justify-content:space-between;border-radius:22rpx;padding:0 25rpx;margin:20rpx 0;box-sizing:border-box}
 .mineDetails>.mineField:first-child{margin-top:0}
 .mineFooter{flex-shrink:0;padding:17rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));background:#fffaf5;border-top:1px solid #f4e4db}
+/* 家庭设置 */
+.kitchenCard+.kitchenCard{margin-top:20rpx}
+.kitchenLine,.peopleStepper,.burnerChoice,.pantryGuide,.stockEntry,.stockAmount{display:flex;align-items:center;justify-content:space-between}
+.kitchenLine+.kitchenLine{margin-top:25rpx;padding-top:25rpx;border-top:1px solid #f4e6dd}
+.kitchenLabel{font-size:31rpx;font-weight:600;letter-spacing:.5rpx;line-height:1.45}
+.kitchenNote,.stockEmpty{color:#835f4b;font-size:25rpx;line-height:1.6;margin-top:6rpx}
+.peopleStepper,.burnerChoice{width:270rpx;flex-shrink:0}
+.peopleButton{width:80rpx;line-height:80rpx;border-radius:50%;background:#ffede0;color:#ad3718;text-align:center;font-size:40rpx}
+.peopleButton[disabled]{background:#faf6f2;color:#cdb9ad}
+.peopleValue{font-size:26rpx}
+.peopleNumber{font:700 46rpx/1 Georgia,serif;vertical-align:-2rpx;margin-right:6rpx;color:#c94022}
+.burnerChoice{background:#fff2e9;border-radius:40rpx;padding:6rpx;box-sizing:border-box}
+.burnerOption{flex:1;line-height:69rpx;border-radius:36rpx;text-align:center;color:#775342;font-size:28rpx}
+.burnerOption.on{background:#fff;color:#b13a1b;box-shadow:0 4rpx 12rpx #9a481b1a;font-weight:600}
+.kitchenUnit{font-size:24rpx;color:#92634f;font-weight:400;margin-left:12rpx}
+.timeChoices{margin-top:22rpx}
+.timeChoice{font-size:30rpx;font-weight:500}
+.timeChoice.on,.stockGroup.on{color:white;border-color:transparent;font-weight:600;background:linear-gradient(140deg,#f67545,#d83f20)}
+.mineField.soyField{background:transparent;min-height:60rpx;margin:0 0 8rpx;padding:0}
+.soyField switch{flex-shrink:0}
+/* 食材库存 */
+.pantryCard{padding-top:17rpx}
+.clearPantry{font-size:27rpx;color:#b23a1f;line-height:72rpx;padding:0 5rpx 0 16rpx}
+.clearPantry[disabled]{color:#a79488}
+.pantryGuide+.kitchenNote{margin-top:0}
+.stockGroups{position:sticky;top:0;z-index:1;padding:24rpx 0 20rpx;background:#fffefd}
+.stockGroup{display:flex;align-items:center;justify-content:center;font-size:26rpx}
+.stockBadge{font:600 22rpx/32rpx -apple-system,BlinkMacSystemFont,sans-serif;min-width:32rpx;border-radius:24rpx;margin-left:4rpx;color:#b43d20;background:#ffe4d2}
+.stockGroup.on .stockBadge{color:#b43d20;background:#fff6eb}
+.stockEntry{min-height:102rpx;border-top:1px solid #f6e7de}
+.stockName{font-size:30rpx;margin-left:6rpx}
+.stockAmount{width:284rpx;border:2rpx solid #f4e4da;background:#fffaf6;border-radius:22rpx;box-sizing:border-box;padding:0 16rpx}
+.stockInput{flex:1;min-width:0;width:100%;height:73rpx;border:none;box-sizing:border-box;font-size:32rpx;text-align:right;background:transparent;color:#522f1e;padding:0}
+.stockUnit{flex-shrink:0;text-align:right;min-width:61rpx;color:#81614f;font-size:25rpx}
+.inStock .stockAmount{border-color:#f3c3a6;background:#fff2e7}
+.inStock .stockInput{color:#b63e20;font-weight:600}
+.stockEmpty{padding:52rpx 0;text-align:center}
+@media(max-height:550px){.stockGroups{position:relative}}
 @media(max-height:760px){.mineHeading{padding-top:22rpx;padding-bottom:10rpx}.mineRow{min-height:105rpx}.minePaper{padding-bottom:24rpx}}
 @media(max-height:680px){
   .mineHero{height:344rpx;padding-top:91rpx}

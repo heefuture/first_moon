@@ -4,7 +4,9 @@
 
 ## 本地验证
 
-优先体验 [P3.2 家庭配餐与 42 天版本对照](docs/18-家庭配餐对照.md)。在项目根目录运行 `node scripts/season.cjs` 后打开 `design/demo/season.html`。用 150 份未审稿比较家庭人数、库存、单灶与双灶用时、食物种类和换菜反馈。点「42 天版本对照」逐日检查新旧菜单。没有本地图稿时以类别占位。
+当前版本为 [P3.3 微信端本地联调](docs/19-微信端联调.md)。小程序首页使用 150 份试做稿和家庭配餐引擎。进入「我的」可以设置家庭人数、灶眼、时间、库存和忌口。午晚餐可逐道换菜，查看全家份量和备餐清单。仅有公开源码时，可直接运行下方测试验证页面逻辑。
+
+[P3.2 家庭配餐与 42 天版本对照](docs/18-家庭配餐对照.md) 仍可独立体验。在项目根目录运行 `node scripts/season.cjs` 后打开 `design/demo/season.html`。点「42 天版本对照」逐日检查新旧菜单。没有本地图稿时以类别占位。
 
 保留 [P3.1 家庭配餐](docs/17-家庭配餐.md)，运行 `node scripts/family.cjs` 后打开 `design/demo/family.html`，可单独复现原有 66 份试做稿。
 
@@ -13,7 +15,7 @@
 使用 Node.js 24，以下命令无需安装依赖。下发测试会临时监听本机回环地址。
 
 ```sh
-node --test scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
+node --test scripts/mini.test.cjs scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
 node --test scripts/family.test.cjs scripts/timing.test.cjs scripts/family-drafts.test.cjs
 node --test scripts/season.test.cjs scripts/season-drafts.test.cjs
 node scripts/season.cjs
@@ -27,8 +29,8 @@ node scripts/staging.cjs local
 
 ## 源码范围
 
-- `miniprogram/` 包含微信端界面和现有试用版规则。
-- `planner/` 包含独立配餐引擎、受控场景和 42 天对照，尚未接入线上下发。
+- `miniprogram/` 包含微信端界面和共享配餐引擎，运行时优先使用本地试做稿。
+- `planner/` 保留引擎兼容入口、受控场景和 42 天对照。
 - `workshop/` 包含内部录入与审校工具的源码。
 - `staging/` 和 `cloudfunctions/moonCatalogTest/` 使用独立模拟数据验证只读下发。
 

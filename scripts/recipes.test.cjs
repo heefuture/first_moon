@@ -278,7 +278,8 @@ function replaceFirst(p,key){
   assert.equal(p.data.sheet,'course')
   const row=p.data.courseRows.find(c=>c.key===key)
   assert(p.data.replacements.length>0)
-  assert(p.data.replacements.every(m=>m.id.startsWith('set-'+key+'-')&&m.id!==row.meal.id))
+  const {catalog:family}=require('../miniprogram/engine/season')
+  assert(p.data.replacements.every(m=>family.some(d=>d.id===m.id&&d.course===key)&&m.id!==row.meal.id))
   const id=p.data.replacements[0].id
   p.useDish(event({id}))
   assert.equal(p.data.sheet,'set')
@@ -338,7 +339,7 @@ test('选菜时先看候选做法再返回，连续换两道，撤销一道，�
 })
 test('排除所有荤菜时保留另三类，没有替代项时不提供换菜',()=>{
   const p=page()
-  p.profile.exclude=['鸡蛋','牛肉','猪肉','鸡肉']
+  p.profile.exclude=['鸡蛋','牛肉','猪肉','鸡肉','鱼类','虾类']
   p.refresh()
   p.swap(event({slot:'lunch'}))
   assert.equal(p.data.courseCount,3)
@@ -445,7 +446,7 @@ test('主菜替换、详情换菜和返回整餐时配图跟随当前菜，撤�
   for(let index=0;index<4;index++){
     p.switchRecipe(event({index}))
     assert.equal(p.data.detailArt,p.data.detailTabs[index].art)
-    assert.equal(p.data.detailArt,'/dishes/'+p.data.detailMeal.id+'.png')
+    assert.equal(p.data.detailArt,'/plates/'+p.data.detailMeal.id+'.png')
   }
 })
 test('当前菜图片加载失败后仍能看做法，其他菜保持原图',()=>{
@@ -501,7 +502,9 @@ test('我的 · 保存后仍在个人页，食材分组完整，忌口覆盖偏�
   const p=page()
   p.settings()
   p.mineItem(event({key:'prefer'}))
-  assert.deepEqual(p.data.filters.flatMap(g=>g.rows.map(r=>r.name)).sort(),foods.slice().sort())
+  const offered=p.data.filters.flatMap(g=>g.rows.map(r=>r.name)).sort()
+  assert.deepEqual(offered,require('../miniprogram/pages/today/menu').foods.slice().sort())
+  assert(foods.concat('鱼类','虾类','燕麦片').every(n=>offered.includes(n)))
   p.pick(event({key:'牛肉',kind:'prefer'}))
   p.confirmMine()
   assert.equal(p.data.panel,'')

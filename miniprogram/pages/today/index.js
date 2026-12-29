@@ -1,23 +1,25 @@
-const {createDraft,chooseIngredient,ingredientRows,profileSummary}=require('./profile')
+const {createDraft,chooseIngredient,ingredientRows,profileSummary,kitchenData,setKitchen,inventoryData,setStock}=require('./profile')
 const {pictureKey,resolvePicture}=require('../../recipes/pictures')
-const {foods,catalog,copyText}=require('../../recipes/generate')
+const {copyText}=require('../../recipes/generate')
+const {catalog}=require('../../engine/season')
+const menu=require('./menu')
+const {foods,items,reasonRows}=menu
 const {asIds,toggleId,choices,weekOf,shiftDate}=require('../../recipes/selection')
 const sets=require('../../recipes/sets')
-const {dateAt,dayOf,stage,plan,alternatives,swap,slots,available,byVariety}=require('../../recipes/plan')
+const {dateAt,dayOf,stage}=require('../../recipes/plan')
 const weather=require('../../recipes/weather')
 const publication=require('../../recipes/publication')
 const {trial}=publication
 const thumbnails=Object.create(null)
 for(const meal of catalog){
   const key=pictureKey(meal)
-  if(key)thumbnails[key]='/dishes/'+key+'.png'
+  if(key)thumbnails[key]='/plates/'+key+'.png'
 }
 const CACHE='firstMoon.meals.v1'
-const fresh=()=>({start:'',exclude:[],prefer:[],quick:false,choices:{}})
 // Keep new ingredients visible even when they have not been grouped yet.
 const foodGroups=[
-  {title:'肉蛋奶豆',icon:'set-meat-tomato-egg',names:['鸡蛋','鸡肉','牛肉','猪肉','奶类','大豆']},
-  {title:'蔬菜菌菇',icon:'set-veg-broccoli',names:['番茄','小白菜','西葫芦','西兰花','菠菜','胡萝卜','南瓜','冬瓜','甜椒','鲜香菇']},
+  {title:'肉蛋鱼与奶豆',icon:'set-meat-tomato-egg',names:['鸡蛋','鸡肉','牛肉','猪肉','奶类','大豆','鱼类','虾类','鲜豌豆','红扁豆']},
+  {title:'蔬菜菌菇',icon:'set-veg-broccoli',names:['番茄','小白菜','西葫芦','西兰花','菠菜','胡萝卜','南瓜','冬瓜','甜椒','鲜香菇','平菇','口蘑','杏鲍菇','丝瓜','黄瓜','蒜','生菜','娃娃菜','空心菜','包菜','白萝卜','莲藕','油麦菜','菜心']},
   {title:'水果',icon:'steam-apple',names:['苹果','梨','香蕉']}
 ]
 function groupIngredients(draft){
@@ -29,18 +31,6 @@ function groupIngredients(draft){
   }
   return groups.concat(other).filter(g=>g.rows.length)
 }
-function history(profile,today){
-  const recent=[],bySlot={}
-  for(const [slot] of slots){
-    bySlot[slot]=[]
-    for(const d of Object.keys(profile.choices)){
-      if(d>=today||d<shiftDate(today,-3))continue
-      const id=profile.choices[d][slot]
-      if(id){bySlot[slot].push(...asIds(id));recent.push(...asIds(id))}
-    }
-  }
-  return {recent,bySlot}
-}
 function message(title){wx.showToast({title,icon:'none',duration:2500})}
 function timeSlot(now){
   const h=new Date(now+28800000).getUTCHours()
@@ -49,22 +39,30 @@ function timeSlot(now){
 Page({
   data:{
     today:'',day:0,stage:'',trial,ready:trial,catalogError:false,rows:[],sheet:'',quick:false,start:'',saved:false,
-    weatherText:'选择城市',city:'',cities:weather.names,status:'',busy:false,
+    weatherText:'选择城市',city:'',cities:weather.names,status:'',busy:false,reviewRequired:false,
     filters:[],options:[],detailMeals:[],remember:false,week:[],photoUrl:''
   },
   onLoad(){
     this.done={}
     this.broken=new Set()
     this.seq=0
-    this.profile=fresh()
+    this.profile=menu.restore()
+    this.preserved={}
     this.active=timeSlot(Date.now())
     try{
       const stored=wx.getStorageSync(CACHE)
       if(stored && Array.isArray(stored.exclude) && Array.isArray(stored.prefer) && stored.choices){
-        this.profile=stored
+        const missing=new Set()
+        const onMissing=d=>{if(d>=dateAt()&&d<=shiftDate(dateAt(),7))missing.add(d.slice(5))}
+        try{this.profile=menu.restore(stored,{onMissing})}
+        catch(_){
+          this.profile=menu.restore(stored,{review:true,onMissing})
+          this.setData({reviewRequired:true})
+        }
+        if(missing.size)message(Array.from(missing).join('、')+' 有旧菜谱已下架，请重新选菜')
         this.setData({saved:true})
-      }
-    }catch(_){message('本机设置未能读取，请核对忌口')}
+      }else if(stored)this.setData({reviewRequired:true})
+    }catch(_){this.setData({reviewRequired:true})}
     if(trial)this.refresh()
     else this.loadCatalog()
   },
@@ -84,7 +82,7 @@ Page({
   onHide(){clearInterval(this.timer);this.timer=null},
   onUnload(){this.onHide();this.seq++},
   checkTime(){
-    if(!this.data.ready)return false
+    if(!this.data.ready||this.data.reviewRequired)return false
     const expired=this.live && !weather.validWeather(this.live)
     if(this.data.today!==dateAt() || expired){
       const rollover=this.data.today!==dateAt()
@@ -108,6 +106,7 @@ Page({
     try{wx.setStorageSync(CACHE,this.profile)}catch(_){message('保存失败，请下次重新核对忌口')}
   },
   refresh(){
+    if(this.data.reviewRequired)return
     const today=dateAt()
     const date=this.date||today,p=this.profile
     let day=0
@@ -116,18 +115,21 @@ Page({
       if(d<shiftDate(today,-3)||d>shiftDate(today,7))delete p.choices[d]
     }
     if(!weather.validWeather(this.live))this.live=null
-    this.ctx={day,date,exclude:p.exclude,prefer:p.prefer,quick:p.quick,
-      weather:date===today?this.live:null,...history(p,date),locks:p.choices[date]||{}}
-    const rows=plan(this.ctx)
+    this.ctx=menu.context(p,date,day,date===today?this.live:null)
+    const kept=this.preserved[date]
+    const stamp=JSON.stringify(this.ctx)
+    this.plan=menu.calculate(this.ctx,kept&&kept.stamp===stamp?kept.ids:{})
+    const {rows}=this.plan
     let dropped=false
     for(const row of rows){
       const old=asIds(this.ctx.locks[row.slot])
       if(!old.length)continue
-      if(row.locked)this.ctx.locks[row.slot]=row.meals.map(m=>m.id)
+      if(row.locked)this.ctx.locks[row.slot]=row.meals.filter(m=>old.includes(m.id)).map(m=>m.id)
       else delete this.ctx.locks[row.slot]
       if(!row.locked||old.some(id=>!row.meals.some(m=>m.id===id)))dropped=true
     }
     if(dropped)message('已移除不符合条件的选择')
+    if(!Object.keys(this.ctx.locks).length)delete p.choices[date]
     const city=this.live?this.live.city:this.city||''
     const next=shiftDate(today,1)
     const week=weekOf(date,today).map(d=>({...d,disabled:d.date<shiftDate(today,-3)||d.date>shiftDate(today,7)}))
@@ -147,7 +149,7 @@ Page({
       const rest=r.meals.filter(m=>m.id!==hero.id).map(m=>m.title)
       return {...r,expanded:this.active===r.slot,set,titles,art:this.art(hero),artId:hero?hero.id:'',
         heading:set&&hero?hero.title:titles,caption:!set&&r.meal?r.meal.summary:'',sides:set?rest:[],
-        meta:set?(r.locked?'已选':'推荐')+' '+r.meals.length+' 道':r.meals.length>1?'已选 '+r.meals.length+' 道':r.meal?r.meal.minutes+' 分钟 · 1 人份':''}
+        meta:set?(r.locked?'已选 '+r.confirmed.length:'推荐 '+r.meals.length)+' 道 · 约 '+r.minutes+' 分钟':r.meals.length>1?'已选 '+r.meals.length+' 道':r.meal?r.meal.minutes+' 分钟 · '+this.ctx.people+' 人份':''}
     })})
   },
   art(m){
@@ -165,7 +167,8 @@ Page({
   record(){
     this.fromMine=this.data.sheet==='settings'
     if(this.fromMine&&wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 今天吃什么'})
-    this.setData({sheet:'record',recordRows:this.data.rows.filter(r=>r.locked)})
+    this.setData({sheet:'record',recordRows:this.data.rows.filter(r=>r.locked)
+      .map(r=>({slot:r.slot,label:r.label,titles:r.confirmed.join('、')}))})
   },
   checkin(){
     const d=dateAt()
@@ -184,14 +187,17 @@ Page({
     this.showMine()
     if(wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 我的'})
   },
+  reviewExclusions(){this.showMine('exclude')},
   showMine(panel=''){
     const p=this.profile,today=dateAt()
-    this.draft=createDraft(p)
+    this.draft=createDraft(p,items)
     const labels=profileSummary(p,today)
     const groups=[
       {title:'月子设置',rows:[
         {key:'start',name:'月子开始日期',icon:'calendar',value:labels.startLabel},
-        {key:'quick',name:'只看 20 分钟内的菜',icon:'bowl'}
+        {key:'kitchen',name:'家庭与厨房',icon:'pan',value:p.people+' 人 · '+(p.burners===1?'单灶':'双灶')+(p.limit?' · '+p.limit+' 分钟':'')},
+        {key:'inventory',name:'家里有什么',icon:'bowl',value:p.inventory.length?'已填 '+p.inventory.length+' 项':'填写库存'},
+        {key:'quick',name:'单份做法 20 分钟内',icon:'bowl'}
       ]},
       {title:'饮食偏好',rows:[
         {key:'exclude',name:'饮食忌口',icon:'tomato',value:labels.excludeLabel},
@@ -207,6 +213,7 @@ Page({
     const mineDay=p.start&&p.start<=today?dayOf(p.start,today):0
     this.setData({sheet:'settings',mineGroups:groups,mineDay,panel,
       mineTitle:selected?selected.name:'',panelIcon:selected?selected.icon:'',
+      ...kitchenData(this.draft),...(panel==='inventory'?inventoryData(this.draft,items):{}),
       draftStart:p.start,filters:panel==='exclude'||panel==='prefer'?groupIngredients(this.draft):[],draftQuick:p.quick,
       pickCount:panel==='exclude'||panel==='prefer'?this.draft[panel].length:0,remember:this.data.saved})
   },
@@ -216,11 +223,12 @@ Page({
     if(key==='quick'){
       this.draft.quick=!this.draft.quick
       this.save()
-    }else if(['start','exclude','prefer','storage','privacy','about'].includes(key)){
+    }else if(['start','kitchen','inventory','exclude','prefer','storage','privacy','about'].includes(key)){
       this.showMine(key)
     }
   },
   mineBack(){
+    if(this.data.reviewRequired){this.setData({sheet:''});return}
     if(this.data.panel){this.showMine();return}
     this.draft=null
     this.setData({sheet:''})
@@ -232,6 +240,36 @@ Page({
   },
   dateChange(e){this.draft.start=e.detail.value;this.setData({draftStart:this.draft.start})},
   clearDate(){this.dateChange({detail:{value:''}})},
+  kitchenChange(e){
+    const {key,value}=e.currentTarget.dataset
+    const next=setKitchen(this.draft,key,value)
+    if(next){this.draft=next;this.setData(kitchenData(next))}
+  },
+  soyChange(e){
+    this.kitchenChange({currentTarget:{dataset:{key:'soyMain',value:e.detail.value}}})
+  },
+  stockCategory(e){
+    this.setData(inventoryData(this.draft,items,e.currentTarget.dataset.key))
+  },
+  stockInput(e){
+    const name=e.currentTarget.dataset.key
+    const next=setStock(this.draft,items,name,e.detail.value)
+    if(!next){
+      message('请填写 0 到 10000000 之间的整数')
+      const old=this.draft.inventory.find(x=>x.name===name)
+      return old?String(old.qty):''
+    }
+    this.draft=next
+    this.setData(inventoryData(next,items,this.data.stockGroup,name))
+  },
+  clearStock(){
+    const draft=this.draft
+    wx.showModal({title:'清空库存？',content:'保存设置后生效，返回可放弃修改。',confirmText:'清空',success:r=>{
+      if(!r.confirm||draft!==this.draft||this.data.panel!=='inventory')return
+      this.draft.inventory=[]
+      this.setData(inventoryData(this.draft,items,this.data.stockGroup))
+    }})
+  },
   rememberChange(e){this.setData({remember:e.detail.value})},
   pick(e){
     const {key,kind}=e.currentTarget.dataset
@@ -257,13 +295,15 @@ Page({
     if(!this.data.remember && this.data.saved){
       try{wx.removeStorageSync(CACHE)}catch(_){message('本机记录清除失败，请重试');return}
       this.profile.choices={}
+      this.profile.feedback=[]
+      this.preserved={}
     }
     if(this.data.remember && !this.data.saved){
       try{wx.setStorageSync(CACHE,{...this.profile,...this.draft})}
       catch(_){message('无法开启本机保存，请重试');return}
     }
     Object.assign(this.profile,this.draft)
-    this.setData({saved:this.data.remember})
+    this.setData({saved:this.data.remember,reviewRequired:false})
     this.refresh()
     this.showMine()
   },
@@ -388,7 +428,7 @@ Page({
     this.active=slot
     this.render(this.data.rows)
     if(sets.isSet(slot)){this.startSet(row);return}
-    this.pool=row.meals.concat(alternatives(slot,this.ctx,this.data.rows))
+    this.pool=row.meals.concat(menu.candidates(this.plan,this.ctx,slot))
     this.selected=row.meals.map(m=>m.id)
     this.count=Math.max(4,this.selected.length)
     this.setData({sheet:'swap',changing:slot,swapTitle:row.label,hadChoice:row.locked})
@@ -398,38 +438,47 @@ Page({
   startSet(row){
     this.original=row.meals.slice()
     this.working=this.original.slice()
+    this.changeReasons={}
     this.autoDraft=false
-    this.setData({changing:row.slot,swapTitle:row.label,hadChoice:row.locked})
+    this.setData({changing:row.slot,swapTitle:row.label,hadChoice:row.locked,partial:row.partial,confirmedCount:row.confirmed.length})
     this.paintSet()
   },
   paintSet(){
     const changed=sets.changes(this.original,this.working)
-    const pool=available(this.data.changing,this.ctx,this.data.rows)
+    const slot=this.data.changing
+    const locks={...this.ctx.locks,[slot]:this.working.map(m=>m.id)}
+    this.previewPlan=changed.length||this.autoDraft?menu.calculate({...this.ctx,locks},menu.snapshot(this.data.rows,slot)):this.plan
+    const row=this.previewPlan.rows.find(r=>r.slot===slot)
+    this.working=row.meals.slice()
     const courseRows=sets.categories.map(({key,label})=>{
       const meal=this.working.find(m=>m.course===key)
-      return {key,label,meal:meal||null,changed:changed.includes(key),
-        art:this.art(meal),canSwap:!!meal&&sets.candidates(pool,this.working,key).length>0}
+      return {key,label:meal&&meal.soyMain?'豆类主菜':label,meal:meal||null,changed:changed.includes(key),
+        art:this.art(meal),canSwap:!!meal&&this.previewPlan.result.choices[slot+'.'+key].length>0}
     })
     this.setData({sheet:'set',courseRows,changedCount:changed.length,restoring:this.autoDraft,
-      courseCount:this.working.length})
+      courseCount:this.working.length,mealMinutes:row.minutes,mealOver:row.over,people:this.ctx.people})
   },
   openCourse(e){
     if(this.data.sheet!=='set'||this.checkTime())return
     const key=e.currentTarget.dataset.key
     const course=this.data.courseRows.find(c=>c.key===key)
     if(!course||!course.canSwap)return
-    const other=this.working.filter(m=>m.course!==key)
-    const pool=available(this.data.changing,this.ctx,this.data.rows)
-    this.substitutes=byVariety(sets.candidates(pool,this.working,key),other)
-    this.setData({sheet:'course',courseKey:key,courseLabel:course.label,currentDish:course.meal.title,
+    this.substitutes=menu.candidates(this.previewPlan,this.ctx,this.data.changing+'.'+key)
+    this.setData({sheet:'course',courseKey:key,courseLabel:key==='meat'&&this.ctx.soyMain?'主菜':course.label,currentDish:course.meal.title,
+      reasonRows,reason:this.changeReasons[key]||'',
       replacements:this.substitutes.map(m=>({id:m.id,title:m.title,method:m.method,minutes:m.minutes,
-        summary:m.summary,art:this.art(m)}))})
+        summary:m.summary,art:this.art(m),mealMinutes:m.mealMinutes,over:m.over,soyMain:m.soyMain}))})
+  },
+  pickReason(e){
+    const key=e.currentTarget.dataset.key
+    if(reasonRows.some(r=>r.key===key))this.setData({reason:this.data.reason===key?'':key})
   },
   useDish(e){
     if(this.data.sheet!=='course'||this.checkTime())return
     const id=e.currentTarget.dataset.id
     if(!this.substitutes.some(m=>m.id===id))return
     this.working=sets.replace(this.substitutes,this.working,this.data.courseKey,id)
+    this.changeReasons[this.data.courseKey]=this.data.reason
     this.autoDraft=false
     this.paintSet()
   },
@@ -439,6 +488,7 @@ Page({
     const old=this.original.find(m=>m.course===key)
     if(!old)return
     this.working=sets.replace(this.original,this.working,key,old.id)
+    delete this.changeReasons[key]
     this.autoDraft=false
     this.paintSet()
   },
@@ -449,35 +499,46 @@ Page({
     if(meal)this.showRecipes([meal],this.data.sheet)
   },
   recommended(){
-    const slot=this.data.changing,locks={}
-    for(const r of this.data.rows)if(r.slot!==slot&&r.meal)locks[r.slot]=r.meals.map(m=>m.id)
-    return plan({...this.ctx,locks}).find(r=>r.slot===slot)
+    const slot=this.data.changing,locks={...this.ctx.locks}
+    delete locks[slot]
+    const ctx={...this.ctx,locks}
+    const row=menu.calculate(ctx).rows.find(r=>r.slot===slot)
+    const other=menu.snapshot(this.data.rows,slot)
+    const used=Object.keys(other).reduce((all,k)=>all.concat(other[k]),[])
+    return row.meals.some(m=>used.includes(m.id))?menu.calculate(ctx,other).rows.find(r=>r.slot===slot):row
   },
   resetSet(){
     if(this.data.sheet!=='set'||this.checkTime())return
     this.working=this.recommended().meals
+    this.changeReasons={}
     this.autoDraft=true
     this.paintSet()
   },
   confirmSet(){
     if(this.data.sheet!=='set'||this.checkTime()||!this.working.length)return
     const slot=this.data.changing
-    const pool=available(slot,this.ctx,this.data.rows)
-    const ids=this.working.map(m=>m.id)
-    const meals=sets.arrange(pool,ids)
-    if(sets.changes(this.working,meals).length||meals.length!==ids.length){
+    const meals=this.working
+    if(meals.some(m=>!menu.eligible(m,this.ctx))){
       this.close();this.refresh();message('菜谱已变化，请重新选菜');return
     }
     if(this.autoDraft){this.unlock();return}
+    this.profile.feedback=menu.recordChanges(this.ctx,slot,this.original,meals,this.changeReasons)
     this.saveMeals(slot,meals)
     message(this.data.swapTitle+'已确认')
   },
   saveMeals(slot,meals){
     this.ctx.locks[slot]=meals.map(m=>m.id)
     this.profile.choices[this.ctx.date]=this.ctx.locks
-    this.persist()
-    this.render(swap(this.data.rows,slot,meals))
+    this.keepOtherMeals(slot)
     this.close()
+  },
+  keepOtherMeals(slot,restored){
+    const {date,day,weather}=this.ctx
+    const ids=menu.snapshot(this.data.rows,slot)
+    if(restored)ids[slot]=restored.meals.map(m=>m.id)
+    const stamp=JSON.stringify(menu.context(this.profile,date,day,weather))
+    this.preserved[date]={stamp,ids}
+    this.refresh()
   },
   paintChoices(){
     const {items,ids,more}=choices(this.pool,this.selected,this.count)
@@ -494,7 +555,7 @@ Page({
   confirm(){
     if(this.checkTime()||!this.selected.length)return
     const slot=this.data.changing
-    const pool=available(slot,this.ctx,this.data.rows)
+    const pool=this.pool.filter(m=>menu.eligible(m,this.ctx))
     const meals=this.selected.map(id=>pool.find(m=>m.id===id)).filter(Boolean)
     if(meals.length!==this.selected.length){this.close();this.refresh();message('菜谱已变化，请重新选择');return}
     this.saveMeals(slot,meals)
@@ -504,9 +565,18 @@ Page({
     const slot=this.data.changing
     delete this.ctx.locks[slot]
     const replacement=this.recommended()
-    this.persist()
-    this.render(this.data.rows.map(r=>r.slot===slot?replacement:r))
+    this.keepOtherMeals(slot,replacement)
     this.close()
+  },
+  kitchenNotes(){
+    const slot=this.data.changing
+    const {kitchen,bill,structure}=this.previewPlan.result
+    const task=kitchen[slot]
+    const needs=bill.filter(x=>!x.basic&&x.missing>0).map(x=>({name:x.name,amount:x.missing+' '+x.unit}))
+    const q=structure.portions
+    this.setData({sheet:'prep',tasks:task.timeline.map((t,i)=>({...t,index:i})),needs,
+      timingNotes:task.assumptions,inventoryFilled:!!this.ctx.inventory.length,
+      structureText:structure.groups.join('、'),perPerson:'蔬菜菌菇 '+q.vegetablesG+' 克 · 水果 '+q.fruitG+' 克 · 大豆及制品 '+q.soyG+' 克 · 牛奶 '+q.milkMl+' 毫升 · 酸奶 '+q.yogurtG+' 克'})
   },
   coverError(e){
     const {id,src}=e.currentTarget.dataset
@@ -530,7 +600,7 @@ Page({
     if(this.data.sheet==='settings'){this.mineBack();return}
     if(this.data.sheet==='record'&&this.fromMine){this.fromMine=false;this.settings();return}
     if(this.data.sheet==='detail'&&this.data.back){this.setData({sheet:this.data.back});return}
-    if(this.data.sheet==='course'){this.paintSet();return}
+    if(this.data.sheet==='course'||this.data.sheet==='prep'){this.paintSet();return}
     this.seq++
     this.setData({sheet:'',busy:false,status:''})
   }

@@ -23,7 +23,7 @@
           <view class="mineCard">
             <button wx:for="{{item.rows}}" wx:key="key" class="mineRow" bindtap="mineItem" data-key="{{item.key}}" aria-label="{{item.name+'，'+(item.key==='quick'?(draftQuick?'已开启':'未开启'):(item.value||'查看'))}}">
               <image class="mineIcon" mode="aspectFit" src="/assets/spot/{{item.icon}}.png"/>
-              <text class="mineLabel">{{item.name}}</text>
+              <view class="mineLabel">{{item.name}}<view class="filterHint" wx:if="{{item.key==='quick'}}">不含预制，菜单另计全家用时</view></view>
               <view wx:if="{{item.key==='quick'}}" class="mineSwitch {{draftQuick?'enabled':''}}"><view class="mineThumb"></view></view>
               <block wx:if="{{item.key!=='quick'}}">
                 <text class="mineValue">{{item.value||''}}</text>
@@ -46,17 +46,79 @@
         <image class="mineIntroIcon" mode="aspectFit" src="/assets/spot/{{panelIcon}}.png"/>
         <view class="introCopy">
           <block wx:if="{{panel==='exclude'}}">哪些食材需要避开？</block>
-          <block wx:if="{{panel==='prefer'}}">家里有或想吃什么？</block>
+          <block wx:if="{{panel==='prefer'}}">最近想吃点什么？</block>
+          <block wx:if="{{panel==='kitchen'}}">一家人的饭怎么做？</block>
+          <block wx:if="{{panel==='inventory'}}">家里还有哪些食材？</block>
           <block wx:if="{{panel==='start'}}">从哪天开始坐月子？</block>
           <block wx:if="{{panel==='storage'}}">记住我的选择</block>
           <block wx:if="{{panel==='privacy'}}">你的信息用在哪里</block>
           <block wx:if="{{panel==='about'}}">初月 · 每日陪伴</block>
         </view>
       </view>
+      <block wx:if="{{panel==='kitchen'}}">
+        <view class="mineDetails kitchenCard">
+          <view class="kitchenLine">
+            <view>
+              <view class="kitchenLabel">用餐人数</view>
+              <view class="kitchenNote">按人数换算全家用量</view>
+            </view>
+            <view class="peopleStepper">
+              <button class="peopleButton" data-key="people" data-value="{{draftPeople-1}}" bindtap="kitchenChange" disabled="{{draftPeople===1}}" aria-label="减少一人">−</button>
+              <view class="peopleValue"><text class="peopleNumber">{{draftPeople}}</text>人</view>
+              <button class="peopleButton" data-key="people" data-value="{{draftPeople+1}}" bindtap="kitchenChange" disabled="{{draftPeople===8}}" aria-label="增加一人">＋</button>
+            </view>
+          </view>
+          <view class="kitchenLine">
+            <view>
+              <view class="kitchenLabel">可用灶眼</view>
+              <view class="kitchenNote">用于估算整餐耗时</view>
+            </view>
+            <view class="burnerChoice">
+              <button class="burnerOption {{draftBurners===1?'on':''}}" data-key="burners" data-value="1" bindtap="kitchenChange" aria-pressed="{{draftBurners===1}}">单灶</button>
+              <button class="burnerOption {{draftBurners===2?'on':''}}" data-key="burners" data-value="2" bindtap="kitchenChange" aria-pressed="{{draftBurners===2}}">双灶</button>
+            </view>
+          </view>
+        </view>
+        <view class="mineDetails kitchenCard">
+          <view class="kitchenLabel">每餐时间目标<text class="kitchenUnit">分钟</text></view>
+          <view class="kitchenNote">午餐和晚餐分别计算，尽量在这个时间内做好。</view>
+          <view class="timeChoices">
+            <button wx:for="{{timeOptions}}" wx:key="value" class="timeChoice {{draftLimit===item.value?'on':''}}" data-key="limit" data-value="{{item.value}}" bindtap="kitchenChange" aria-pressed="{{draftLimit===item.value}}" aria-label="{{item.value?item.label+' 分钟':'不限时间'}}">{{item.label}}</button>
+          </view>
+        </view>
+        <view class="mineDetails kitchenCard">
+          <view class="mineField soyField">
+            <view class="kitchenLabel">允许用豆制品替代荤菜</view>
+            <switch checked="{{draftSoyMain}}" color="#df502c" aria-label="允许用豆制品替代荤菜" bindchange="soyChange"/>
+          </view>
+          <view class="kitchenNote">开启后，午晚餐的主菜也可以选豆制品。仍会避开你设置的忌口。</view>
+        </view>
+      </block>
+      <view class="mineDetails pantryCard" wx:if="{{panel==='inventory'}}">
+        <view class="pantryGuide">
+          <view class="kitchenLabel">可用净量</view>
+          <button class="clearPantry" bindtap="clearStock" disabled="{{!stockCount}}">清空库存</button>
+        </view>
+        <view class="kitchenNote">去皮去骨后按整数填写，生熟分开记。留空或填 0 表示没有。</view>
+        <view class="stockGroups">
+          <button wx:for="{{stockGroups}}" wx:key="key" bindtap="stockCategory" data-key="{{item.key}}" class="stockGroup {{item.key===stockGroup?'on':''}}" aria-pressed="{{item.key===stockGroup}}" aria-label="{{item.title+'，已填 '+item.count+' 种'}}">
+            {{item.title}}<text wx:if="{{item.count}}" class="stockBadge">{{item.count}}</text>
+          </button>
+        </view>
+        <view class="stockEntry {{item.qty?'inStock':''}}" wx:for="{{stockRows}}" wx:key="name">
+          <text class="stockName">{{item.name}}</text>
+          <view class="stockAmount">
+            <input class="stockInput" type="number" maxlength="8" value="{{item.qty}}" placeholder="0" data-key="{{item.name}}" bindinput="stockInput" aria-label="{{item.name+'可用净量，'+item.unit}}"/>
+            <text class="stockUnit">{{item.unit}}</text>
+          </view>
+        </view>
+        <view wx:if="{{!stockRows.length}}" class="stockEmpty">还没有登记食材，选一个分类填入数量吧。</view>
+        <view class="mineHint">按当天餐单估算用量。家里食材用掉或补货后，请回来更新。</view>
+      </view>
       <view class="mineDetails" wx:if="{{panel==='exclude'||panel==='prefer'}}">
         <view class="mineHelp">{{panel==='exclude'?'选中的食材将从推荐和换菜列表中排除。':'优先推荐含这些食材的菜。已忌口的食材不可选。'}}</view>
         <view class="ingredientGroup" wx:for="{{filters}}" wx:key="title">
-          <view class="foodType"><image class="foodTypeArt" mode="aspectFit" src="/dishes/{{item.icon}}.png"/>{{item.title}}</view>
+          <view class="foodType"><image class="foodTypeArt" mode="aspectFit" src="/plates/{{item.icon}}.png"/>{{item.title}}</view>
           <view class="mineTags">
             <button wx:for="{{item.rows}}" wx:key="name" data-key="{{item.name}}" data-kind="{{panel}}" bindtap="pick" class="mineChip {{(panel==='exclude'?item.excluded:item.preferred)?'selected':''}}" disabled="{{panel==='prefer' && item.excluded}}" aria-pressed="{{panel==='exclude'?item.excluded:item.preferred}}">{{item.name}}</button>
           </view>
@@ -72,12 +134,12 @@
       </view>
       <view class="mineDetails" wx:if="{{panel==='storage'}}">
         <view class="mineField">在本机保存<switch checked="{{remember}}" color="#df502c" aria-label="在本机保存" bindchange="rememberChange"/></view>
-        <view class="mineHelp">开启后，月子开始日期、饮食偏好和近期选定的菜会保存在这台设备。位置、天气和照片不会写入这份记录。</view>
+        <view class="mineHelp">开启后，这台设备会记住月子开始日期、饮食偏好、家庭用餐设置、食材库存、近期餐单和换菜反馈。位置、天气和照片不会写入这份记录。</view>
         <view class="mineHint">关闭并保存时，会先请你确认清除本机记录。</view>
       </view>
       <view class="mineDetails" wx:if="{{panel==='privacy'}}">
-        <view class="mineTopic">饮食与日期</view>
-        <view class="mineHelp">这些设置用于在本机搭配餐单。默认只在本次使用时生效，可在「本机保存」中管理。</view>
+        <view class="mineTopic">用餐与家庭信息</view>
+        <view class="mineHelp">日期、饮食偏好、家庭设置、食材库存、近期餐单与换菜反馈用于在本机搭配餐单。默认仅本次使用有效，可在「本机保存」中管理。</view>
         <view class="mineTopic">城市与天气</view>
         <view class="mineHelp">点定位后，设备在本机匹配城市。确认城市后，天气服务 Open-Meteo 会收到城市中心坐标和网络地址，不会收到设备坐标或饮食偏好。</view>
         <view class="mineTopic">打卡与照片</view>
@@ -86,12 +148,12 @@
       <view class="mineDetails" wx:if="{{panel==='about'}}">
         <view class="mineHelp">初月帮你和家人一起安排月子里的每一餐。选好今天的菜，就可以把做法复制给家人。</view>
         <view class="mineTopic">关于推荐</view>
-        <view class="mineHelp">根据天数、饮食偏好和可用的当地天气搭配菜单。菜品插画仅作示意，具体食材以清单为准。</view>
+        <view class="mineHelp">搭配菜单时会考虑月子天数、饮食偏好和当地天气，也会参考家庭人数、食材库存、做饭时间与换菜反馈。菜品插画仅作示意，具体食材以清单为准。</view>
         <view class="mineHint">试用版 · 菜谱尚未经过专业审校，特殊饮食请遵循医嘱。</view>
       </view>
     </view>
     <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy'}}">
-      <button class="d-btn" bindtap="confirmMine">{{panel==='exclude'||panel==='prefer'?'保存选择 · 已选 '+pickCount+' 种':panel==='start'?'保存日期':'保存设置'}}</button>
+      <button class="d-btn" bindtap="confirmMine">{{panel==='exclude'||panel==='prefer'?'保存选择 · 已选 '+pickCount+' 种':panel==='inventory'?'保存库存 · 已填 '+stockCount+' 种':panel==='start'?'保存日期':'保存设置'}}</button>
     </view>
   </block>
 </view>

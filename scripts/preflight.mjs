@@ -25,19 +25,49 @@ const app=json(root+'/app.json')
 const all=files(root)
 const size=p=>fs.statSync(p).size
 const kib=n=>(n/1024).toFixed(1)+' KiB'
+// This project uses only exact paths and folder exclusions relative to miniprogramRoot.
+// Reject other rules rather than claiming an inaccurate budget after a config change.
+const ignore=config.packOptions?.ignore||[]
+assert(!config.packOptions?.include?.length,'Check include rules before estimating the package')
+for(const {type,value} of ignore){
+  assert(['file','folder'].includes(type)&&typeof value==='string'&&value&&!value.startsWith('/')&&
+    !value.includes('\\')&&!value.split('/').some(x=>!x||x==='.'||x==='..'),'Unsupported packOptions.ignore rule')
+}
+const packed=new Set(all.filter(file=>!ignore.some(({type,value})=>type==='folder'
+  ?file.startsWith(root+'/'+value+'/'):file===root+'/'+value)))
+function dependency(file,url,module=false){
+  const dest=url.startsWith('/')?path.posix.join(root,url):path.posix.join(path.posix.dirname(file),url)
+  const candidates=module?[dest,dest+'.js',dest+'.json',dest+'/index.js']:[dest]
+  assert(candidates.some(f=>packed.has(f)),'Missing or ignored dependency '+url+' in '+file)
+}
 assert(app.pages.length>0)
-for(const file of ['app.js','app.wxss',app.sitemapLocation,...app.pages.flatMap(p=>['.wxml','.wxss','.js','.json'].map(s=>p+s))]){
-  assert(all.includes(root+'/'+file),'Missing file '+file)
+for(const file of ['app.js','app.json','app.wxss',app.sitemapLocation,...app.pages.flatMap(p=>['.wxml','.wxss','.js','.json'].map(s=>p+s))]){
+  assert(packed.has(root+'/'+file),'Missing or ignored file '+file)
 }
 for(const file of all){
   assert(!/(\.pem$|\.key$|\.p12$|\.env|private\.config|samples\/|\.zip$|\/sources\/|node_modules\/)/i.test(file),'Unexpected package file '+file)
   if(file.endsWith('.json'))json(file)
   if(file.endsWith('.js'))new Script(read(file),{filename:file})
+  if(packed.has(file)&&/\.(js|wxml|json|wxss)$/.test(file)){
+    const source=read(file)
+    assert(!source.includes('/dishes/'),'Reference to excluded old thumbnails in '+file)
+    for(const [,url] of source.matchAll(/["'](\/(?:assets|plates)\/[\w/-]+\.(?:png|jpg))["']/g))dependency(file,url)
+    if(file.endsWith('.js')){
+      for(const [,url] of source.matchAll(/\brequire\s*\(\s*["']([./][^"']*)["']\s*\)/g))dependency(file,url,true)
+    }
+    if(file.endsWith('.wxml')){
+      for(const [,url] of source.matchAll(/\bsrc=["']([^"'{}]+)["']/g)){
+        if(!url.startsWith('https://'))dependency(file,url)
+      }
+    }
+  }
   if(file.endsWith('.wxss')){
     const css=read(file)
     assert.equal(css.split('{').length,css.split('}').length,file)
-    for(const [,s] of css.matchAll(/@import\s+["']([^"']+)["']/g))
-      assert(all.includes(path.posix.join(path.posix.dirname(file),s)),s)
+    for(const [,s] of css.matchAll(/@import\s+["']([^"']+)["']/g)){
+      if(packed.has(file))dependency(file,s)
+      else assert(all.includes(path.posix.join(path.posix.dirname(file),s)),s)
+    }
   }
   if(file.endsWith('.wxml')){
     const src=read(file)
@@ -90,10 +120,32 @@ for(const item of art){
     assert(buf.includes(Buffer.from('tRNS'))||[4,6].includes(buf[25]),file+' alpha')
   }
 }
-report(keys.length+' 张菜图覆盖 '+catalog.length+' 个候选，缩略图 '+kib(art.reduce((s,d)=>s+d.thumbnail,0)))
-const bytes=all.reduce((s,f)=>s+size(f),0)
-assert(bytes<=1536*1024,'Exceeded local project budget of 1.5 MiB')
-report(runtime.length+' 项素材 '+kib(paths.reduce((s,p)=>s+size(p),0))+'，含三对导航图标。源码目录共 '+kib(bytes)+'，本地预算 1536 KiB')
+report('原稿校验通过，旧版 '+keys.length+' 张菜图覆盖 '+catalog.length+' 项，旧缩略图保留在本机')
+// Unlike the kit samples, the spot and icon families include data-bound paths.
+for(const p of paths.filter(f=>/\/assets\/(spot|icons)\//.test(f)))assert(packed.has(p),'Dynamic asset omitted '+p)
+assert(![...packed].some(f=>f.startsWith(root+'/dishes/')),'Old thumbnails must remain outside the package')
+const season=require('../planner/season').catalog
+const plates=[...new Set(season.map(m=>m.art))].sort()
+assert(plates.every(k=>typeof k==='string'&&/^[a-z0-9-]+$/.test(k)),'Invalid plate key')
+assert.deepEqual(require('../miniprogram/engine/season').catalog.map(m=>[m.id,m.art]),season.map(m=>[m.id,m.art]),'Client catalog and plate assignments differ')
+const platePaths=plates.map(k=>root+'/plates/'+k+'.png').sort()
+assert.deepEqual([...packed].filter(f=>f.startsWith(root+'/plates/')).sort(),platePaths,'Missing or unused plates')
+for(const key of plates){
+  const p=root+'/plates/'+key+'.png'
+  assert(fs.existsSync('design/food/images/'+key+'.png'),'No source for '+key)
+  const buf=fs.readFileSync(p)
+  assert.equal(buf.toString('hex',0,8),'89504e470d0a1a0a',p)
+  assert.equal(buf.readUInt32BE(16),112,p)
+  assert.equal(buf.readUInt32BE(20),112,p)
+  assert(buf.includes(Buffer.from('tRNS'))||[4,6].includes(buf[25]),'Missing plate alpha '+p)
+}
+const plateBytes=platePaths.reduce((s,p)=>s+size(p),0)
+assert(plateBytes<=760*1024,'Plate thumbnails exceed 760 KiB')
+report(plates.length+' 张透明菜图覆盖 '+season.length+' 份试做稿，合计 '+kib(plateBytes))
+const bytes=[...packed].reduce((s,f)=>s+size(f),0)
+const budget=1536*1024
+assert(bytes<=budget,'Exceeded local project budget of 1.5 MiB')
+report('按 packOptions.ignore 估算 '+packed.size+' 个文件共 '+kib(bytes)+'，本地预算 1536 KiB，余 '+kib(budget-bytes)+'。实际包体以开发者工具为准')
 const css=read('miniprogram/styles/d.wxss')
 for(const name of 'page hero sheet title heading meta accent card note row rule btn btn-alt pressed bottom mask modal chip selected grid tile tile-img'.split(' '))
   assert(new RegExp('\\.d-'+name+'(?=[\\s,:\\[])').test(css),name)
@@ -104,6 +156,12 @@ if(app.pages.includes('pages/today/index')){
   const cards=read(root+'/pages/today/cards.wxml')
   const page=read(root+'/pages/today/index.wxml')
   const code=read(root+'/pages/today/index.js')
+  // Settings renders the food groups with a bound path, not a literal src.
+  if(mine.includes('/plates/{{item.icon}}.png')){
+    for(const [,icon] of code.matchAll(/\bicon\s*:\s*["']([\w-]+)["']\s*,\s*(?:names|rows)\s*:/g)){
+      assert(plates.includes(icon),'Missing setting group plate '+icon)
+    }
+  }
   for(const [,fn] of (cards+mine+page).matchAll(/(?:bind|catch)\w+="(\w+)"/g)){
     assert(code.includes(fn+'('),'Missing handler '+fn)
   }

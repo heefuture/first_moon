@@ -42,7 +42,7 @@ input[type=checkbox]{accent-color:#dd5731;width:.39rem;height:.39rem}
 <script>
 const art=/*ART*/
 const modules={}
-function require(id){return modules[id.replace('../../recipes/','./')]}
+function require(id){return modules[id]}
 /*MODULES*/
 function escapeText(s){
   return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
@@ -54,6 +54,10 @@ function element(tag,a,inner){
   }
   const name=({view:'div',text:'span',image:'img',switch:'input'})[tag]||tag
   let props=''
+  if(tag==='input'&&a.type==='number'){
+    a.type='text'
+    props+=' inputmode="numeric"'
+  }
   if(tag==='switch')props+=' type="checkbox"'
   for(let [key,val] of Object.entries(a)){
     if(key==='checked'||key==='disabled'){if(val==='true')props+=' '+key;continue}
@@ -62,7 +66,7 @@ function element(tag,a,inner){
       props+=' alt=""'
     }
     key=({bindtap:'data-tap',catchtap:'data-tap',bindinput:'data-input',bindchange:'data-change',binderror:'data-error'})[key]||key
-    if(/^(data-|aria-|placeholder|class|src)/.test(key))props+=' '+key+'="'+escapeText(val)+'"'
+    if(/^(data-|aria-|placeholder|class|src|type|value|maxlength)/.test(key))props+=' '+key+'="'+escapeText(val)+'"'
   }
   if(a.bindtap && tag!=='button' && a.class!=='d-mask')props+=' role="button" tabindex="0"'
   return '<'+name+props+'>'+(name==='img'||name==='input'?'':inner+'</'+name+'>')
@@ -126,6 +130,7 @@ function update(){
   if(lastSheet==='swap')selectionScroll=scroll('.pickList')
   if(d.sheet==='swap'&&lastSheet!=='detail'&&!keep)selectionScroll=0
   const search=keep&&document.activeElement.matches('[data-input]')?document.activeElement:null
+  const caret=search?[search.selectionStart,search.selectionEnd]:null
   app.innerHTML=render(d)
   document.body.classList.toggle('open',!!d.sheet)
   const modal=app.querySelector('.d-modal')
@@ -145,9 +150,11 @@ function update(){
     const courses=app.querySelector('.courseList')
     if(courses)courses.scrollTop=courseScroll
     if(search){
-      const next=app.querySelector('[data-input]')
-      next.value=search.value;next.focus({preventScroll:true})
-      next.setSelectionRange(search.selectionStart,search.selectionEnd)
+      const next=Array.from(app.querySelectorAll('[data-input]')).find(n=>n.dataset.key===search.dataset.key)
+      if(next){
+        next.value=search.value;next.focus({preventScroll:true})
+        next.setSelectionRange(...caret)
+      }
     }else if(keep&&app.querySelector('.cityList'))app.querySelector('.cityList').scrollTop=cy
   }
   lastPanel=d.panel
@@ -161,13 +168,17 @@ controller.setData=delta=>{
 function invoke(el,fn,value){
   if(!el||el.disabled||!fn)return
   const method=controller[fn]
-  if(typeof method==='function')method.call(controller,{currentTarget:el,detail:{value}})
+  if(typeof method==='function')return method.call(controller,{currentTarget:el,detail:{value}})
 }
 app.addEventListener('click',e=>{
   const el=e.target.closest('[data-tap]')
   if(el)invoke(el,el.dataset.tap)
 })
-app.addEventListener('input',e=>{if(e.target.dataset.input)invoke(e.target,e.target.dataset.input,e.target.value)})
+app.addEventListener('input',e=>{
+  if(!e.target.dataset.input)return
+  const value=invoke(e.target,e.target.dataset.input,e.target.value)
+  if(typeof value==='string')e.target.value=value
+})
 app.addEventListener('change',e=>invoke(e.target,e.target.dataset.change,e.target.type==='checkbox'?e.target.checked:e.target.value))
 app.addEventListener('error',e=>invoke(e.target,e.target.dataset.error),true)
 document.addEventListener('keydown',e=>{
@@ -175,11 +186,6 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
 })
 controller.onLoad()
-if(!controller.data.saved){
-  controller.profile.start=require('./plan').dateAt(Date.now(),-7)
-  controller.active='lunch'
-  controller.refresh()
-}
 controller.onShow()
 if(location.hash==='#mine')controller.settings()
 if(['#lunch','#dinner','#breakfast','#snack'].includes(location.hash))controller.swap({currentTarget:{dataset:{slot:location.hash.slice(1)}}})

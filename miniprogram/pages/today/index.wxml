@@ -2,7 +2,11 @@
   <view>{{catalogError ? '菜谱暂不可用' : '正在获取菜谱…'}}</view>
   <button wx:if="{{catalogError}}" class="d-btn" bindtap="loadCatalog">重试</button>
 </view>
-<view wx:if="{{ready}}" class="home">
+<view wx:if="{{ready && reviewRequired}}" class="home d-sheet">
+  <view>本机设置未能完整读取，请核对饮食忌口。确认前暂停推荐。</view>
+  <button class="d-btn" bindtap="reviewExclusions">核对忌口</button>
+</view>
+<view wx:if="{{ready && !reviewRequired}}" class="home">
   <view class="mast">
     <view class="orb"></view>
     <image class="portrait" src="/assets/portraits/home.png" mode="aspectFit"/>
@@ -52,16 +56,21 @@
         <text class="sheetTitle">{{dateLabel==='今天'?'今日':dateLabel}}{{swapTitle}}</text>
       </view>
       <view wx:if="{{sheet==='course'}}" class="sheetTitle">换一道{{courseLabel}}</view>
-      <view wx:if="{{sheet!=='set' && sheet!=='course'}}" class="sheetTitle">{{sheet==='swap'?'选'+swapTitle:sheet==='city'?'选择城市':sheet==='detail'?'查看做法':sheet==='photo'?'这张照片':'我的记录'}}</view>
+      <view wx:if="{{sheet!=='set' && sheet!=='course'}}" class="sheetTitle">{{sheet==='prep'?swapTitle+'备餐':sheet==='swap'?'选'+swapTitle:sheet==='city'?'选择城市':sheet==='detail'?'查看做法':sheet==='photo'?'这张照片':'我的记录'}}</view>
       <button class="close" bindtap="close" aria-label="关闭">×</button>
     </view>
     <block wx:if="{{sheet==='set'}}">
       <view class="setIntro">
-        <text wx:if="{{!changedCount && !restoring}}">{{hadChoice?'已选':'推荐'}} {{courseCount}} 道 · 点菜名看做法</text>
+        <text wx:if="{{!changedCount && !restoring && !partial}}">{{hadChoice?'已选':'推荐'}} {{courseCount}} 道 · 点菜名看做法</text>
+        <text wx:if="{{!changedCount && !restoring && partial}}">已选 {{confirmedCount}} 道 · 补荐 {{courseCount-confirmedCount}} 道待确认</text>
         <text wx:if="{{changedCount && !restoring}}" class="accent">已换 {{changedCount}} 道，确认后更新{{swapTitle}}</text>
         <text wx:if="{{restoring}}" class="accent">确认后恢复自动推荐</text>
         <button wx:if="{{hadChoice && !restoring}}" class="resetSet" bindtap="resetSet">恢复推荐</button>
       </view>
+      <button class="mealPlan {{mealOver?'isLate':''}}" bindtap="kitchenNotes">
+        <text>{{people}} 人份 · {{courseCount===4?'整餐':'已选'}}约 {{mealMinutes}} 分钟<text wx:if="{{mealOver}}">，超 {{mealOver}} 分钟</text></text>
+        <text class="planLink">备餐清单 ›</text>
+      </button>
       <view class="setList">
         <view wx:for="{{courseRows}}" wx:key="key" class="setRow {{item.changed?'replaced':''}}" data-course="{{item.key}}">
           <view class="courseInfo" bindtap="courseDetail" data-key="{{item.key}}" wx:if="{{item.meal}}">
@@ -96,7 +105,10 @@
       </view>
     </block>
     <block wx:if="{{sheet==='course'}}">
-      <view class="setIntro"><text>{{swapTitle}} · 当前是{{currentDish}}</text></view>
+      <view class="setIntro"><text>{{swapTitle}} · {{currentDish}}</text><text class="tiny">换菜原因可选</text></view>
+      <view class="reasonLine">
+        <button wx:for="{{reasonRows}}" wx:key="key" class="reasonChip {{reason===item.key?'picked':''}}" data-key="{{item.key}}" bindtap="pickReason">{{item.label}}</button>
+      </view>
       <view class="courseList">
         <view wx:for="{{replacements}}" wx:key="id" class="replaceRow" data-id="{{item.id}}">
           <view class="courseInfo" bindtap="courseDetail" data-id="{{item.id}}">
@@ -108,13 +120,34 @@
             <view class="grow">
               <view class="courseName">{{item.title}}<text class="next">›</text></view>
               <view class="tiny">{{item.summary}}</view>
-              <view wx:if="{{item.art}}" class="cookTime"><image class="timeMark" src="/assets/icons/clock.png"/>{{item.minutes}} 分钟 · {{item.method}}</view>
+              <view class="cookTime"><image class="timeMark" src="/assets/icons/clock.png"/>换后整餐约 {{item.mealMinutes}} 分钟<text wx:if="{{item.over}}" class="accent"> · 超 {{item.over}} 分</text></view>
             </view>
           </view>
           <button class="takeDish" data-id="{{item.id}}" bindtap="useDish">换这道</button>
         </view>
       </view>
       <button class="backSet link full" bindtap="close">保留原菜，返回{{swapTitle}}</button>
+    </block>
+    <block wx:if="{{sheet==='prep'}}">
+      <view class="prepScroll">
+        <view class="prepNote">{{people}} 人份 · 预计 {{mealMinutes}} 分钟<text wx:if="{{mealOver}}">，超出目标 {{mealOver}} 分钟</text></view>
+        <view class="prepTask" wx:for="{{tasks}}" wx:key="index">
+          <text class="prepRange">{{item.start}}–{{item.end}} 分</text>
+          <text class="prepLane">{{item.lane}}</text><text>{{item.title}}</text>
+        </view>
+        <view class="prepFine" wx:for="{{timingNotes}}" wx:key="*this">{{item}}</view>
+        <view class="prepGroup">{{inventoryFilled?'全天还缺的食材':'全天要准备的食材'}}</view>
+        <view class="prepFine">按当前选择合计全家份量，含早餐和加餐。油、盐和水另见做法。库存只用于估算。</view>
+        <view class="prepBill">
+          <view wx:for="{{needs}}" wx:key="name"><text>{{item.name}}</text><text>{{item.amount}}</text></view>
+        </view>
+        <view wx:if="{{!needs.length}}" class="prepFine">已登记的主要食材都够用。</view>
+        <view class="prepGroup">全天搭配 · 每人一份</view>
+        <view class="prepFine">{{structureText}}</view>
+        <view class="prepFine">{{perPerson}}</view>
+        <view class="prepFine">按配方列出的原料量估算，不能据此判断营养是否充足。</view>
+      </view>
+      <button class="link full" bindtap="close">返回{{swapTitle}}</button>
     </block>
     <block wx:if="{{sheet==='swap'}}">
       <view class="sub">{{dateLabel}}的{{swapTitle}} · 可多选，只调整这一餐</view>
@@ -172,8 +205,9 @@
           <view class="dishTitle">{{detailMeal.title}}</view>
           <view class="recipeFacts">
             <image class="timeMark" src="/assets/icons/clock.png"/>{{detailMeal.minutes}} 分钟
-            <text class="fact">{{detailMeal.method}}</text><text class="fact">1 人份</text>
+            <text class="fact">{{detailMeal.method}}</text><text class="fact">{{detailMeal.people}} 人份</text>
           </view>
+          <view wx:if="{{detailMeal.baseMinutes}}" class="tiny">单份做法 {{detailMeal.baseMinutes}} 分钟，上方时间已计入人数和所需预制。</view>
           <view class="chapter"><image mode="aspectFit" class="chapterArt" src="/assets/spot/tomato.png"/><text class="brush">准备食材</text></view>
           <view class="mise">
             <view class="portion" wx:for="{{pairs}}" wx:key="name">

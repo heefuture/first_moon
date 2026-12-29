@@ -179,3 +179,21 @@ button[disabled]{color:#c8b9b2;background:transparent}
 .why{padding:26rpx 0 10rpx;color:#9d482e;font-size:26rpx}
 .recipeFoot{flex-shrink:0;padding:17rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));border-top:1px solid #f4e4d8;background:#fffdf9}
 .copyMark{width:40rpx;height:40rpx;margin-right:18rpx}
+.mealPlan,.reasonLine,.prepTask,.prepBill>view{display:flex;align-items:center}
+.mealPlan{width:100%;justify-content:space-between;gap:12rpx;background:#fff0de;padding:15rpx 20rpx;border-radius:20rpx;margin:-8rpx 0 16rpx;color:#6e4736;font-size:24rpx}
+.mealPlan .planLink{flex-shrink:0}
+.isLate,.planLink{color:#b84224}.planLink{font-weight:600}
+.reasonLine{gap:8rpx;margin:-5rpx 0 18rpx}
+.reasonLine .reasonChip{flex:1;text-align:center;background:#fffaf6;color:#855441;font-size:22rpx;line-height:58rpx;border:1px solid #eeddd2;border-radius:18rpx;white-space:nowrap}
+.reasonLine .picked{background:#ffe6d4;color:#b4371c;border-color:#f3956f}
+.setSheet .setList,.setSheet .courseList{max-height:51vh}
+.prepScroll{max-height:60vh;overflow-y:auto;overscroll-behavior:contain;padding:10rpx 8rpx}
+.prepNote{font-size:26rpx;color:#a73b20;background:#ffebdc;border-radius:20rpx;padding:16rpx 20rpx;margin-bottom:8rpx}
+.prepTask{gap:16rpx;padding:14rpx 0;font-size:26rpx;border-bottom:1px solid #f3e4dc}
+.prepRange{width:140rpx;color:#875542;font-size:24rpx}
+.prepLane{min-width:73rpx;padding:4rpx 9rpx;background:#f3efdd;color:#626441;border-radius:12rpx;text-align:center;font-size:23rpx}
+.prepFine{font-size:24rpx;color:#805b49;line-height:1.6;margin:12rpx 0}
+.prepGroup{font-size:31rpx;font-weight:650;margin-top:32rpx}
+.prepBill{display:grid;grid-template-columns:1fr 1fr;gap:16rpx 25rpx}
+.prepBill>view{justify-content:space-between;font-size:24rpx;padding:12rpx 0;border-bottom:1px dashed #ead7c9}
+.prepBill>view text:last-child{color:#af432b}

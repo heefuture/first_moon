@@ -1,0 +1,23 @@
+{
+  "description": "初月 · 动态菜谱试用工程",
+  "miniprogramRoot": "miniprogram/",
+  "projectname": "first-moon-preview",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "packOptions": {
+    "ignore": [
+      {"type": "folder", "value": "assets/food"},
+      {"type": "folder", "value": "assets/empty"},
+      {"type": "file", "value": "assets/portraits/tea.png"},
+      {"type": "folder", "value": "dishes"},
+      {"type": "folder", "value": "pages/kit"},
+      {"type": "file", "value": "assets.js"}
+    ]
+  },
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true,
+    "postcss": false
+  }
+}
