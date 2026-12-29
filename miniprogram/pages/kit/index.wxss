@@ -1,0 +1,23 @@
+.banner { position:relative; min-height:366rpx; overflow:hidden; padding-top:68rpx; }
+.portrait { position:absolute; width:360rpx; height:495rpx; top:-40rpx; right:0; }
+.day { font-size:80rpx; color:#B63C21; }
+.quote { font-size:29rpx; }
+.main { margin-top:-44rpx; position:relative; }
+.meal { display:flex; align-items:center; }
+.meal-text { flex:1; min-width:0; }
+.meal-text .d-heading { margin:8rpx 0; }
+.bowl { width:226rpx; height:240rpx; }
+button.swap { margin-top:22rpx; width:208rpx; font-size:30rpx; }
+.status { margin-top:24rpx; }
+.tile-wrap { width:32%; text-align:center; margin-bottom:24rpx; }
+.tile { width:100%; padding-top:100%; margin-bottom:10rpx; }
+.ink { background:linear-gradient(125deg,#FFEEE0 0%,#DAAB98 65%,#AD7866 100%); }
+.thumb { box-sizing:border-box; padding:18rpx; }
+.ink .thumb { padding:54rpx; }
+.d-grid::after { content:""; width:32%; }
+.mini { width:108rpx; height:108rpx; margin-right:20rpx; }
+.choice { border:2rpx solid #F1DBCF; padding:14rpx; border-radius:24rpx; margin:16rpx 0; }
+.choice.d-selected { border-color:#C44426; }
+button.dismiss { color:#953317; font-size:28rpx; padding:14rpx; background:transparent; margin:0; }
+.dismiss::after { border:0; }
+button.reset { margin-top:12rpx; }

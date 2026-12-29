@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>初月 · 今天吃什么</title>
+<style>
+/*STYLES*/
+html{font-size:min(13.333333vw,56px);min-height:100%;background:radial-gradient(ellipse at 50% 15%,#fff8f2,#faebdf)}
+body{margin:0 auto;max-width:7.5rem;background:#ffdfcf;box-shadow:0 0 1rem #8f543119}
+body.open{overflow:hidden}
+button,input{font-family:inherit}
+button:enabled,[data-tap]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:enabled:hover,.option:hover{filter:brightness(.976)}
+img{object-fit:contain;pointer-events:none}
+.home{min-height:0}.paper{min-height:calc(100dvh - 3.37rem)}
+.tabs,.d-modal,.d-mask{max-width:7.5rem;margin:auto}
+.d-modal,.pickList,.cityList,.setList,.courseList,.recipe,.plateTabs{scrollbar-width:thin;scrollbar-color:#ecd5c6 transparent}
+.d-mask{cursor:default}
+.d-modal{max-height:91dvh}
+.d-modal.recipeSheet{max-height:100%;height:100%}
+.plateTabs,.mineScroll,.mineContent{scrollbar-width:none}
+.d-modal.mineSheet{height:100%;max-height:100%}
+.mineSheet .mineTabs{margin:0}
+.mineRow:hover,.mineChip:enabled:hover{background-color:#fff5ed}
+.mineField input[type=checkbox]{appearance:none;width:.92rem;height:.53rem;border-radius:.4rem;background:#dfd4cc;display:flex;align-items:center;padding:.04rem;box-sizing:border-box;cursor:pointer;margin:0}
+.mineField input[type=checkbox]:checked{background:linear-gradient(125deg,#ff8354,#e3492b);justify-content:flex-end}
+.mineField input[type=checkbox]::before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:white;box-shadow:0 .02rem .05rem #703a261e}
+.recipe{scrollbar-width:thin}
+.plateTab:hover,.courseInfo:hover .courseName{color:#c14323}
+.courseInfo:hover img.courseArt,.courseInfo:hover img.choiceArt{transform:translateY(-2px)}
+.d-modal .input{font-size:.3rem;outline-color:#e86d45;border:0}
+.d-modal input[type=date]{border:0;color:#a44126;font-size:.29rem;background:none}
+input[type=checkbox]{accent-color:#dd5731;width:.39rem;height:.39rem}
+#notice{position:fixed;z-index:150;left:50%;top:45%;transform:translate(-50%,-50%);border-radius:.2rem;padding:.2rem .32rem;background:#492619e8;color:white;font-size:.26rem;max-width:5.3rem}
+@media(min-width:580px) and (min-height:920px){
+ body{margin:24px auto;border-radius:.45rem;overflow:hidden;height:calc(100dvh - 48px);max-height:15.7rem;position:relative}
+ #app{height:100%;overflow-y:auto;scrollbar-width:none}.paper{min-height:12.33rem}
+ .open #app{overflow:hidden}
+ .tabs,.d-mask,.d-modal{position:absolute}
+}
+</style></head>
+<body><main id="app"></main><div id="notice" role="status" hidden></div>
+<script>
+const art=/*ART*/
+const modules={}
+function require(id){return modules[id.replace('../../recipes/','./')]}
+/*MODULES*/
+function escapeText(s){
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+}
+function element(tag,a,inner){
+  if(tag==='block')return inner
+  if(tag==='picker'){
+    return '<label class="mineField">开始日期<input type="date" max="'+escapeText(a.end)+'" value="'+escapeText(a.value)+'" data-change="'+escapeText(a.bindchange)+'"></label>'
+  }
+  const name=({view:'div',text:'span',image:'img',switch:'input'})[tag]||tag
+  let props=''
+  if(tag==='switch')props+=' type="checkbox"'
+  for(let [key,val] of Object.entries(a)){
+    if(key==='checked'||key==='disabled'){if(val==='true')props+=' '+key;continue}
+    if(key==='src'){
+      val=art[val]||(/^(blob:|https:\/\/)/.test(val)?val:'')
+      props+=' alt=""'
+    }
+    key=({bindtap:'data-tap',catchtap:'data-tap',bindinput:'data-input',bindchange:'data-change',binderror:'data-error'})[key]||key
+    if(/^(data-|aria-|placeholder|class|src)/.test(key))props+=' '+key+'="'+escapeText(val)+'"'
+  }
+  if(a.bindtap && tag!=='button' && a.class!=='d-mask')props+=' role="button" tabindex="0"'
+  return '<'+name+props+'>'+(name==='img'||name==='input'?'':inner+'</'+name+'>')
+}
+/*RENDER*/
+const app=document.getElementById('app'),notice=document.getElementById('notice')
+let controller,timer,scheduled,mineScroll=0,lastPanel='',setScroll=0,tabScroll=0,lastSheet='',selectionScroll=0,courseScroll=0,previewPhoto
+function toast(title){
+  notice.textContent=title;notice.hidden=false;clearTimeout(timer)
+  timer=setTimeout(()=>notice.hidden=true,2200)
+}
+const wx={
+  setNavigationBarTitle:({title})=>{document.title=title},
+  showToast:({title})=>toast(title),
+  getStorageSync:key=>JSON.parse(localStorage.getItem(key)||'null'),
+  setStorageSync:(key,value)=>localStorage.setItem(key,JSON.stringify(value)),
+  removeStorageSync:key=>localStorage.removeItem(key),
+  showModal:({title,content,success})=>success({confirm:confirm(title+'\n\n'+content)}),
+  setClipboardData:async o=>{try{await navigator.clipboard.writeText(o.data);toast('做法已复制')}catch{o.fail()}},
+  getFuzzyLocation:o=>{
+    if(!navigator.geolocation)return o.fail()
+    navigator.geolocation.getCurrentPosition(p=>o.success(p.coords),o.fail,{enableHighAccuracy:false,timeout:8500})
+  },
+  chooseMedia:o=>{
+    const input=document.createElement('input')
+    input.type='file';input.accept='image/*'
+    input.onchange=()=>{
+      if(!input.files[0])return
+      if(previewPhoto)URL.revokeObjectURL(previewPhoto)
+      previewPhoto=URL.createObjectURL(input.files[0])
+      o.success({tempFiles:[{tempFilePath:previewPhoto}]})
+    }
+    input.click()
+  },
+  request:async o=>{
+    const cancel=new AbortController(),t=setTimeout(()=>cancel.abort(),o.timeout)
+    try{
+      const response=await fetch(o.url,{credentials:'omit',referrerPolicy:'no-referrer',signal:cancel.signal})
+      o.success({statusCode:response.status,data:await response.json()})
+    }catch(e){o.fail(e)}finally{clearTimeout(t)}
+  }
+}
+function Page(o){controller=o}
+;(function(){
+/*PAGE*/
+})()
+function update(){
+  scheduled=false
+  const d=controller.data,keep=d.sheet===lastSheet
+  const scroll=sel=>app.querySelector(sel)?.scrollTop||0
+  const y=scroll('.d-modal'),cy=scroll('.cityList')
+  const panelY=keep&&d.panel===lastPanel?scroll('.mineContent'):0
+  if(lastSheet==='settings'&&!lastPanel)mineScroll=scroll('.mineScroll')
+  if(lastSheet===''&&d.sheet==='settings')mineScroll=0
+  if(lastSheet==='detail')tabScroll=scrollXTabs()
+  function scrollXTabs(){return app.querySelector('.plateTabs')?.scrollLeft||0}
+  if(lastSheet==='set')setScroll=scroll('.setList')
+  if(lastSheet===''&&d.sheet==='set')setScroll=0
+  if(lastSheet==='course')courseScroll=scroll('.courseList')
+  if(d.sheet==='course'&&lastSheet!=='detail'&&!keep)courseScroll=0
+  if(lastSheet==='swap')selectionScroll=scroll('.pickList')
+  if(d.sheet==='swap'&&lastSheet!=='detail'&&!keep)selectionScroll=0
+  const search=keep&&document.activeElement.matches('[data-input]')?document.activeElement:null
+  app.innerHTML=render(d)
+  document.body.classList.toggle('open',!!d.sheet)
+  const modal=app.querySelector('.d-modal')
+  if(modal){
+    modal.setAttribute('role','dialog')
+    app.querySelector('.home').inert=true
+    modal.scrollTop=keep?y:0
+    const rootList=app.querySelector('.mineScroll'),panel=app.querySelector('.mineContent')
+    if(rootList)rootList.scrollTop=mineScroll
+    if(panel)panel.scrollTop=panelY
+    const tabs=app.querySelector('.plateTabs')
+    if(tabs&&keep)tabs.scrollLeft=tabScroll
+    const bundle=app.querySelector('.setList')
+    if(bundle)bundle.scrollTop=setScroll
+    const list=app.querySelector('.pickList')
+    if(list)list.scrollTop=selectionScroll
+    const courses=app.querySelector('.courseList')
+    if(courses)courses.scrollTop=courseScroll
+    if(search){
+      const next=app.querySelector('[data-input]')
+      next.value=search.value;next.focus({preventScroll:true})
+      next.setSelectionRange(search.selectionStart,search.selectionEnd)
+    }else if(keep&&app.querySelector('.cityList'))app.querySelector('.cityList').scrollTop=cy
+  }
+  lastPanel=d.panel
+  lastSheet=d.sheet
+}
+controller.setData=delta=>{
+  if(previewPhoto&&delta.photoUrl===''){URL.revokeObjectURL(previewPhoto);previewPhoto=null}
+  Object.assign(controller.data,delta)
+  if(!scheduled){scheduled=true;queueMicrotask(update)}
+}
+function invoke(el,fn,value){
+  if(!el||el.disabled||!fn)return
+  const method=controller[fn]
+  if(typeof method==='function')method.call(controller,{currentTarget:el,detail:{value}})
+}
+app.addEventListener('click',e=>{
+  const el=e.target.closest('[data-tap]')
+  if(el)invoke(el,el.dataset.tap)
+})
+app.addEventListener('input',e=>{if(e.target.dataset.input)invoke(e.target,e.target.dataset.input,e.target.value)})
+app.addEventListener('change',e=>invoke(e.target,e.target.dataset.change,e.target.type==='checkbox'?e.target.checked:e.target.value))
+app.addEventListener('error',e=>invoke(e.target,e.target.dataset.error),true)
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&controller.data.sheet)controller.close()
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
+})
+controller.onLoad()
+if(!controller.data.saved){
+  controller.profile.start=require('./plan').dateAt(Date.now(),-7)
+  controller.active='lunch'
+  controller.refresh()
+}
+controller.onShow()
+if(location.hash==='#mine')controller.settings()
+if(['#lunch','#dinner','#breakfast','#snack'].includes(location.hash))controller.swap({currentTarget:{dataset:{slot:location.hash.slice(1)}}})
+</script></body></html>

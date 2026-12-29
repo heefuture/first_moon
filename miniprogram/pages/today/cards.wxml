@@ -1,0 +1,21 @@
+<view class="timeline">
+  <view class="line"></view>
+  <view wx:for="{{rows}}" wx:key="slot" class="meal {{item.expanded?'featured':''}}" bindtap="swap" data-slot="{{item.slot}}">
+    <view class="badge"><image class="mealIcon" src="{{item.icon}}" mode="aspectFit"/></view>
+    <view class="card">
+      <view class="textPart">
+        <view class="mealHeading">{{item.label}}<text wx:if="{{item.meal && (item.expanded || item.set)}}" class="meta">{{item.meta}}</text></view>
+        <view class="dishName">{{item.heading || '调整偏好，重新搭配'}}</view>
+        <view wx:if="{{item.set}}" class="sideList"><text class="sideName" wx:for="{{item.sides}}" wx:key="*this">{{item}}</text></view>
+        <view wx:if="{{item.caption && item.expanded && item.meals.length===1}}" class="caption">{{item.caption}}</view>
+        <view wx:if="{{item.expanded && item.meal}}" class="actions">
+          <button class="detail" catchtap="detail" data-slot="{{item.slot}}">查看做法</button>
+          <button wx:if="{{canChange}}" class="change" catchtap="swap" data-slot="{{item.slot}}"><image class="swapArt" src="/assets/icons/swap.png"/>选菜</button>
+        </view>
+      </view>
+      <view wx:if="{{item.expanded && item.art}}" class="homeCloth"></view>
+      <image wx:if="{{item.art}}" class="dishArt" data-src="{{item.art}}" mode="aspectFit" src="{{item.art}}" data-id="{{item.artId}}" binderror="coverError"/>
+      <text class="chevron">›</text>
+    </view>
+  </view>
+</view>

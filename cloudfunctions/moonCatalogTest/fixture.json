@@ -1,0 +1,250 @@
+{
+  "channel": "moon-staging",
+  "releaseId": "test-r1",
+  "generation": 1,
+  "blockRevision": 0,
+  "blocked": [],
+  "state": "active",
+  "items": [
+    {
+      "id": "sim-staple-1",
+      "title": "南瓜焖饭",
+      "course": "staple",
+      "minutes": 10,
+      "tags": [
+        "南瓜"
+      ],
+      "ingredients": [
+        "南瓜（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-staple-2",
+      "title": "白米饭",
+      "course": "staple",
+      "minutes": 15,
+      "tags": [
+        "大米"
+      ],
+      "ingredients": [
+        "大米（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-staple-3",
+      "title": "土豆泥",
+      "course": "staple",
+      "minutes": 20,
+      "tags": [
+        "土豆"
+      ],
+      "ingredients": [
+        "土豆（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-meat-1",
+      "title": "香菇鸡片",
+      "course": "meat",
+      "minutes": 10,
+      "tags": [
+        "鸡肉"
+      ],
+      "ingredients": [
+        "鸡肉（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-meat-2",
+      "title": "番茄炒蛋",
+      "course": "meat",
+      "minutes": 15,
+      "tags": [
+        "鸡蛋"
+      ],
+      "ingredients": [
+        "鸡蛋（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-meat-3",
+      "title": "甜椒炒肉丝",
+      "course": "meat",
+      "minutes": 20,
+      "tags": [
+        "猪肉"
+      ],
+      "ingredients": [
+        "猪肉（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-veg-1",
+      "title": "清炒西兰花",
+      "course": "veg",
+      "minutes": 10,
+      "tags": [
+        "西兰花"
+      ],
+      "ingredients": [
+        "西兰花（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-veg-2",
+      "title": "清炒小白菜",
+      "course": "veg",
+      "minutes": 15,
+      "tags": [
+        "小白菜"
+      ],
+      "ingredients": [
+        "小白菜（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-veg-3",
+      "title": "清蒸胡萝卜",
+      "course": "veg",
+      "minutes": 20,
+      "tags": [
+        "胡萝卜"
+      ],
+      "ingredients": [
+        "胡萝卜（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-soup-1",
+      "title": "冬瓜肉片汤",
+      "course": "soup",
+      "minutes": 10,
+      "tags": [
+        "冬瓜"
+      ],
+      "ingredients": [
+        "冬瓜（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-soup-2",
+      "title": "番茄蛋花汤",
+      "course": "soup",
+      "minutes": 15,
+      "tags": [
+        "鸡蛋"
+      ],
+      "ingredients": [
+        "鸡蛋（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-soup-3",
+      "title": "菠菜豆腐汤",
+      "course": "soup",
+      "minutes": 20,
+      "tags": [
+        "大豆"
+      ],
+      "ingredients": [
+        "大豆（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-breakfast-1",
+      "title": "小米粥",
+      "course": "breakfast",
+      "minutes": 10,
+      "tags": [
+        "小米"
+      ],
+      "ingredients": [
+        "小米（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-breakfast-2",
+      "title": "鸡蛋汤面",
+      "course": "breakfast",
+      "minutes": 15,
+      "tags": [
+        "鸡蛋"
+      ],
+      "ingredients": [
+        "鸡蛋（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-snack-1",
+      "title": "蒸梨",
+      "course": "snack",
+      "minutes": 10,
+      "tags": [
+        "梨"
+      ],
+      "ingredients": [
+        "梨（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    },
+    {
+      "id": "sim-snack-2",
+      "title": "蒸苹果",
+      "course": "snack",
+      "minutes": 15,
+      "tags": [
+        "苹果"
+      ],
+      "ingredients": [
+        "苹果（模拟字段）"
+      ],
+      "steps": [
+        "仅验证下发、换菜与撤回，不含食用指导。"
+      ]
+    }
+  ]
+}

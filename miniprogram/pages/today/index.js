@@ -1,0 +1,537 @@
+const {createDraft,chooseIngredient,ingredientRows,profileSummary}=require('./profile')
+const {pictureKey,resolvePicture}=require('../../recipes/pictures')
+const {foods,catalog,copyText}=require('../../recipes/generate')
+const {asIds,toggleId,choices,weekOf,shiftDate}=require('../../recipes/selection')
+const sets=require('../../recipes/sets')
+const {dateAt,dayOf,stage,plan,alternatives,swap,slots,available,byVariety}=require('../../recipes/plan')
+const weather=require('../../recipes/weather')
+const publication=require('../../recipes/publication')
+const {trial}=publication
+const thumbnails=Object.create(null)
+for(const meal of catalog){
+  const key=pictureKey(meal)
+  if(key)thumbnails[key]='/dishes/'+key+'.png'
+}
+const CACHE='firstMoon.meals.v1'
+const fresh=()=>({start:'',exclude:[],prefer:[],quick:false,choices:{}})
+// Keep new ingredients visible even when they have not been grouped yet.
+const foodGroups=[
+  {title:'肉蛋奶豆',icon:'set-meat-tomato-egg',names:['鸡蛋','鸡肉','牛肉','猪肉','奶类','大豆']},
+  {title:'蔬菜菌菇',icon:'set-veg-broccoli',names:['番茄','小白菜','西葫芦','西兰花','菠菜','胡萝卜','南瓜','冬瓜','甜椒','鲜香菇']},
+  {title:'水果',icon:'steam-apple',names:['苹果','梨','香蕉']}
+]
+function groupIngredients(draft){
+  const groups=foodGroups.map(g=>({...g,rows:[]}))
+  const other={title:'主食与其他',icon:'set-staple-rice',rows:[]}
+  for(const row of ingredientRows(draft,foods)){
+    const group=groups.find(g=>g.names.includes(row.name))||other
+    group.rows.push(row)
+  }
+  return groups.concat(other).filter(g=>g.rows.length)
+}
+function history(profile,today){
+  const recent=[],bySlot={}
+  for(const [slot] of slots){
+    bySlot[slot]=[]
+    for(const d of Object.keys(profile.choices)){
+      if(d>=today||d<shiftDate(today,-3))continue
+      const id=profile.choices[d][slot]
+      if(id){bySlot[slot].push(...asIds(id));recent.push(...asIds(id))}
+    }
+  }
+  return {recent,bySlot}
+}
+function message(title){wx.showToast({title,icon:'none',duration:2500})}
+function timeSlot(now){
+  const h=new Date(now+28800000).getUTCHours()
+  return h<10?'breakfast':h<15?'lunch':'dinner'
+}
+Page({
+  data:{
+    today:'',day:0,stage:'',trial,ready:trial,catalogError:false,rows:[],sheet:'',quick:false,start:'',saved:false,
+    weatherText:'选择城市',city:'',cities:weather.names,status:'',busy:false,
+    filters:[],options:[],detailMeals:[],remember:false,week:[],photoUrl:''
+  },
+  onLoad(){
+    this.done={}
+    this.broken=new Set()
+    this.seq=0
+    this.profile=fresh()
+    this.active=timeSlot(Date.now())
+    try{
+      const stored=wx.getStorageSync(CACHE)
+      if(stored && Array.isArray(stored.exclude) && Array.isArray(stored.prefer) && stored.choices){
+        this.profile=stored
+        this.setData({saved:true})
+      }
+    }catch(_){message('本机设置未能读取，请核对忌口')}
+    if(trial)this.refresh()
+    else this.loadCatalog()
+  },
+  async loadCatalog(){
+    this.setData({catalogError:false})
+    try{
+      await publication.load()
+      this.setData({ready:true})
+      this.refresh()
+    }catch(_){this.setData({catalogError:true})}
+  },
+  onShow(){
+    if(!this.profile)return
+    this.checkTime()
+    if(!this.timer)this.timer=setInterval(()=>this.checkTime(),60000)
+  },
+  onHide(){clearInterval(this.timer);this.timer=null},
+  onUnload(){this.onHide();this.seq++},
+  checkTime(){
+    if(!this.data.ready)return false
+    const expired=this.live && !weather.validWeather(this.live)
+    if(this.data.today!==dateAt() || expired){
+      const rollover=this.data.today!==dateAt()
+      this.seq++
+      if(expired || rollover)this.live=null
+      if(rollover){this.date=null; this.active=timeSlot(Date.now())}
+      const editing=this.data.sheet==='settings'
+      this.setData({sheet:editing?'settings':'',busy:false,status:''})
+      this.refresh()
+      if(editing&&rollover){
+        const start=this.profile.start
+        this.setData({mineDay:start&&start<=dateAt()?dayOf(start,dateAt()):0})
+      }
+      if(this.city)this.refreshCity()
+      return true
+    }
+    return false
+  },
+  persist(){
+    if(!this.data.saved)return
+    try{wx.setStorageSync(CACHE,this.profile)}catch(_){message('保存失败，请下次重新核对忌口')}
+  },
+  refresh(){
+    const today=dateAt()
+    const date=this.date||today,p=this.profile
+    let day=0
+    try{day=p.start>date?0:dayOf(p.start,date)}catch(_){p.start='';message('请重新选择月子开始日')}
+    for(const d of Object.keys(p.choices)){
+      if(d<shiftDate(today,-3)||d>shiftDate(today,7))delete p.choices[d]
+    }
+    if(!weather.validWeather(this.live))this.live=null
+    this.ctx={day,date,exclude:p.exclude,prefer:p.prefer,quick:p.quick,
+      weather:date===today?this.live:null,...history(p,date),locks:p.choices[date]||{}}
+    const rows=plan(this.ctx)
+    let dropped=false
+    for(const row of rows){
+      const old=asIds(this.ctx.locks[row.slot])
+      if(!old.length)continue
+      if(row.locked)this.ctx.locks[row.slot]=row.meals.map(m=>m.id)
+      else delete this.ctx.locks[row.slot]
+      if(!row.locked||old.some(id=>!row.meals.some(m=>m.id===id)))dropped=true
+    }
+    if(dropped)message('已移除不符合条件的选择')
+    const city=this.live?this.live.city:this.city||''
+    const next=shiftDate(today,1)
+    const week=weekOf(date,today).map(d=>({...d,disabled:d.date<shiftDate(today,-3)||d.date>shiftDate(today,7)}))
+    this.setData({today,date,day,stage:stage(day),start:p.start,month:Number(date.slice(5,7)),week,city,
+      weatherText:this.live?city+'  '+Math.round(this.live.temp)+'℃':city||'选择城市',
+      cityInfo:this.live?'当前城市 · '+city+'　天气数据来自 Open-Meteo':city?'天气暂不可用，已按其他条件推荐':'',
+      dateLabel:date===today?'今天':date===next?'明天':Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日',
+      canChange:date>=today,dayDone:!!this.done[today]})
+    this.render(rows)
+    this.persist()
+  },
+  render(rows){
+    this.setData({rows:rows.map(r=>{
+      const set=sets.isSet(r.slot)
+      const hero=set?r.meals.find(m=>m.course==='meat')||r.meal:r.meal
+      const titles=r.meals.map(m=>m.title).join('、')
+      const rest=r.meals.filter(m=>m.id!==hero.id).map(m=>m.title)
+      return {...r,expanded:this.active===r.slot,set,titles,art:this.art(hero),artId:hero?hero.id:'',
+        heading:set&&hero?hero.title:titles,caption:!set&&r.meal?r.meal.summary:'',sides:set?rest:[],
+        meta:set?(r.locked?'已选':'推荐')+' '+r.meals.length+' 道':r.meals.length>1?'已选 '+r.meals.length+' 道':r.meal?r.meal.minutes+' 分钟 · 1 人份':''}
+    })})
+  },
+  art(m){
+    return resolvePicture(m,thumbnails,this.broken)
+  },
+  selectDate(e){
+    const date=e.currentTarget.dataset.date
+    if(date<shiftDate(dateAt(),-3)||date>shiftDate(dateAt(),7))return
+    this.date=date
+    this.active=date===dateAt()?timeSlot(Date.now()):'lunch'
+    this.refresh()
+  },
+  jump(){this.selectDate({currentTarget:{dataset:{date:this.data.date===dateAt()?dateAt(Date.now(),1):dateAt()}}})},
+  today(){this.selectDate({currentTarget:{dataset:{date:dateAt()}}})},
+  record(){
+    this.fromMine=this.data.sheet==='settings'
+    if(this.fromMine&&wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 今天吃什么'})
+    this.setData({sheet:'record',recordRows:this.data.rows.filter(r=>r.locked)})
+  },
+  checkin(){
+    const d=dateAt()
+    this.done[d]=!this.done[d]
+    this.setData({dayDone:this.done[d]})
+    message(this.done[d]?'今天已打卡 · 本次试用有效':'已取消打卡')
+  },
+  photo(){
+    if(this.data.photoUrl){this.setData({sheet:'photo'});return}
+    wx.showModal({title:'记一张照片',content:'本次仅在设备内预览，退出后不保留，不会上传。',confirmText:'选照片',success:res=>{
+      if(res.confirm)wx.chooseMedia({count:1,mediaType:['image'],success:r=>this.setData({sheet:'photo',photoUrl:r.tempFiles[0].tempFilePath})})
+    }})
+  },
+  removePhoto(){this.setData({photoUrl:'',sheet:''})},
+  settings(){
+    this.showMine()
+    if(wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 我的'})
+  },
+  showMine(panel=''){
+    const p=this.profile,today=dateAt()
+    this.draft=createDraft(p)
+    const labels=profileSummary(p,today)
+    const groups=[
+      {title:'月子设置',rows:[
+        {key:'start',name:'月子开始日期',icon:'calendar',value:labels.startLabel},
+        {key:'quick',name:'只看 20 分钟内的菜',icon:'bowl'}
+      ]},
+      {title:'饮食偏好',rows:[
+        {key:'exclude',name:'饮食忌口',icon:'tomato',value:labels.excludeLabel},
+        {key:'prefer',name:'想吃的食材',icon:'pan',value:labels.preferLabel}
+      ]},
+      {title:'隐私与数据',rows:[
+        {key:'storage',name:'本机保存',icon:'diary',value:this.data.saved?'已开启':'未开启'},
+        {key:'privacy',name:'隐私说明',icon:'lock'},
+        {key:'about',name:'关于初月',icon:'moon'}
+      ]}
+    ]
+    const selected=groups.reduce((all,g)=>all.concat(g.rows),[]).find(v=>v.key===panel)
+    const mineDay=p.start&&p.start<=today?dayOf(p.start,today):0
+    this.setData({sheet:'settings',mineGroups:groups,mineDay,panel,
+      mineTitle:selected?selected.name:'',panelIcon:selected?selected.icon:'',
+      draftStart:p.start,filters:panel==='exclude'||panel==='prefer'?groupIngredients(this.draft):[],draftQuick:p.quick,
+      pickCount:panel==='exclude'||panel==='prefer'?this.draft[panel].length:0,remember:this.data.saved})
+  },
+  mineItem(e){
+    const key=e.currentTarget.dataset.key
+    if(this.data.sheet!=='settings'||this.data.panel)return
+    if(key==='quick'){
+      this.draft.quick=!this.draft.quick
+      this.save()
+    }else if(['start','exclude','prefer','storage','privacy','about'].includes(key)){
+      this.showMine(key)
+    }
+  },
+  mineBack(){
+    if(this.data.panel){this.showMine();return}
+    this.draft=null
+    this.setData({sheet:''})
+    if(wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 今天吃什么'})
+  },
+  mineToday(){
+    this.mineBack()
+    this.today()
+  },
+  dateChange(e){this.draft.start=e.detail.value;this.setData({draftStart:this.draft.start})},
+  clearDate(){this.dateChange({detail:{value:''}})},
+  rememberChange(e){this.setData({remember:e.detail.value})},
+  pick(e){
+    const {key,kind}=e.currentTarget.dataset
+    const draft=chooseIngredient(this.draft,kind,key,foods)
+    if(!draft){
+      if(kind==='prefer'&&this.draft.exclude.includes(key))message('已排除该食材，请先取消忌口')
+      return
+    }
+    this.draft=draft
+    this.setData({filters:groupIngredients(draft),pickCount:draft[kind].length})
+  },
+  confirmMine(){
+    if(this.data.panel==='storage'&&this.data.saved&&!this.data.remember){
+      const draft=this.draft
+      wx.showModal({title:'关闭本机保存？',content:'将清除本机保存的设置和已选餐单。本次使用仍保留日期与饮食偏好，餐单重新推荐。',confirmText:'关闭并清除',
+        success:r=>{if(r.confirm&&this.data.sheet==='settings'&&this.draft===draft)this.save()}})
+      return
+    }
+    this.save()
+  },
+  save(){
+    try{dayOf(this.draft.start,dateAt())}catch(e){message(e.message);return}
+    if(!this.data.remember && this.data.saved){
+      try{wx.removeStorageSync(CACHE)}catch(_){message('本机记录清除失败，请重试');return}
+      this.profile.choices={}
+    }
+    if(this.data.remember && !this.data.saved){
+      try{wx.setStorageSync(CACHE,{...this.profile,...this.draft})}
+      catch(_){message('无法开启本机保存，请重试');return}
+    }
+    Object.assign(this.profile,this.draft)
+    this.setData({saved:this.data.remember})
+    this.refresh()
+    this.showMine()
+  },
+  openCity(){
+    this.setData({sheet:'city',query:'',cities:weather.names,status:''})
+  },
+  search(e){
+    const query=e.detail.value.trim().replace(/市$/,'')
+    this.setData({query,cities:weather.names.filter(name=>name.includes(query))})
+  },
+  pickCity(e){
+    const name=e.currentTarget.dataset.city
+    if(weather.names.includes(name)&&!this.data.busy)this.confirmWeather(name)
+  },
+  locate(){
+    if(typeof wx.getFuzzyLocation!=='function'){message('当前无法定位，请手动选城');return}
+    const ticket=++this.seq
+    wx.getFuzzyLocation({
+      type:'wgs84',
+      success:pos=>{
+        if(ticket!==this.seq)return
+        const name=weather.nearest(pos.latitude,pos.longitude)
+        if(name)this.confirmWeather(name)
+        else message('暂未覆盖附近城市，请手动选择')
+      },
+      fail:()=>{if(ticket===this.seq)message('未能定位，请搜索城市')}
+    })
+  },
+  confirmWeather(city){
+    const ticket=++this.seq
+    wx.showModal({
+      title:'选择'+city+'？',
+      content:'本次使用期间按城市自动更新天气。Open-Meteo 会收到城市中心的公共坐标和网络地址，不会收到设备位置、月子日期或饮食偏好。',
+      confirmText:'确认城市',
+      success:res=>{if(res.confirm&&ticket===this.seq)this.fetchWeather(city)}
+    })
+  },
+  async refreshCity(){
+    const ticket=++this.seq,city=this.city
+    try{
+      const reading=await weather.request(city)
+      if(ticket!==this.seq||this.data.sheet||city!==this.city)return
+      this.live=reading
+      this.fetched=Date.now()
+      this.refresh()
+    }catch(_){ /* 无天气仍按其他条件推荐 */ }
+  },
+  async fetchWeather(city){
+    if(this.live && city===this.live.city && weather.validWeather(this.live) && Date.now()-this.fetched<600000){
+      this.setData({status:'已使用 10 分钟内查询的天气',sheet:''})
+      return
+    }
+    const ticket=++this.seq
+    this.setData({busy:true,status:'正在查询'+city+'天气…'})
+    let status=''
+    try{
+      const current=await weather.request(city)
+      if(ticket!==this.seq)return
+      this.live=current
+      this.fetched=Date.now()
+    }catch(_){
+      if(ticket!==this.seq)return
+      this.live=null
+      status=city+'天气暂不可用，已按其他条件推荐'
+    }
+    this.city=city
+    this.setData({busy:false,status,sheet:''})
+    if(status)message(status)
+    this.refresh()
+  },
+  noCity(){
+    this.seq++
+    this.city=''
+    this.live=null
+    this.setData({sheet:'',busy:false,status:''})
+    this.refresh()
+  },
+  detail(e){
+    const row=this.data.rows.find(r=>r.slot===e.currentTarget.dataset.slot)
+    if(row&&row.meal)this.showRecipes(row.meals,'')
+  },
+  optionDetail(e){
+    const item=this.data.options[e.currentTarget.dataset.index]
+    if(item)this.showRecipes([item],'swap')
+  },
+  showRecipes(meals,back){
+    this.recipes=meals.slice()
+    const featured=meals.findIndex(m=>m.course==='meat')
+    this.setData({sheet:'detail',back,detailMeals:this.recipes})
+    this.focusRecipe(Math.max(0,featured))
+  },
+  focusRecipe(index){
+    const meal=this.recipes[index]
+    if(!meal)return
+    const pairs=meal.ingredients.map(line=>{
+      const match=line.match(/^(.*?)(?: +)([0-9].*)$/)
+      return match?{name:match[1],amount:match[2]}:{name:line,amount:''}
+    })
+    const tabs=this.recipes.map(m=>{
+      const course=sets.categories.find(c=>c.key===m.course)
+      return {id:m.id,label:course?course.label:m.title,art:this.art(m)}
+    })
+    this.setData({detailIndex:index,detailMeal:meal,detailArt:this.art(meal),
+      detailTabs:tabs,pairs,detailTop:0})
+  },
+  switchRecipe(e){
+    if(this.data.sheet==='detail')this.focusRecipe(Number(e.currentTarget.dataset.index))
+  },
+  copy(){
+    const content=this.data.detailMeals.map(copyText).join('\n\n')
+    wx.showModal({title:'复制所选做法',content,confirmText:'复制',success:res=>{
+      if(res.confirm)wx.setClipboardData({data:content,fail:()=>message('未能复制，可长按选择文字')})
+    }})
+  },
+  swap(e){
+    if(this.checkTime())return
+    const slot=e.currentTarget.dataset.slot
+    const row=this.data.rows.find(r=>r.slot===slot)
+    if(!row)return
+    if(!this.data.canChange){if(row.meal)this.detail(e);else message('当天没有符合的菜谱');return}
+    if(!row.meal){this.settings();return}
+    this.active=slot
+    this.render(this.data.rows)
+    if(sets.isSet(slot)){this.startSet(row);return}
+    this.pool=row.meals.concat(alternatives(slot,this.ctx,this.data.rows))
+    this.selected=row.meals.map(m=>m.id)
+    this.count=Math.max(4,this.selected.length)
+    this.setData({sheet:'swap',changing:slot,swapTitle:row.label,hadChoice:row.locked})
+    this.paintChoices()
+  },
+  // 午晚餐始终在草稿中换菜。只有确认才写入本机选择或更新首页。
+  startSet(row){
+    this.original=row.meals.slice()
+    this.working=this.original.slice()
+    this.autoDraft=false
+    this.setData({changing:row.slot,swapTitle:row.label,hadChoice:row.locked})
+    this.paintSet()
+  },
+  paintSet(){
+    const changed=sets.changes(this.original,this.working)
+    const pool=available(this.data.changing,this.ctx,this.data.rows)
+    const courseRows=sets.categories.map(({key,label})=>{
+      const meal=this.working.find(m=>m.course===key)
+      return {key,label,meal:meal||null,changed:changed.includes(key),
+        art:this.art(meal),canSwap:!!meal&&sets.candidates(pool,this.working,key).length>0}
+    })
+    this.setData({sheet:'set',courseRows,changedCount:changed.length,restoring:this.autoDraft,
+      courseCount:this.working.length})
+  },
+  openCourse(e){
+    if(this.data.sheet!=='set'||this.checkTime())return
+    const key=e.currentTarget.dataset.key
+    const course=this.data.courseRows.find(c=>c.key===key)
+    if(!course||!course.canSwap)return
+    const other=this.working.filter(m=>m.course!==key)
+    const pool=available(this.data.changing,this.ctx,this.data.rows)
+    this.substitutes=byVariety(sets.candidates(pool,this.working,key),other)
+    this.setData({sheet:'course',courseKey:key,courseLabel:course.label,currentDish:course.meal.title,
+      replacements:this.substitutes.map(m=>({id:m.id,title:m.title,method:m.method,minutes:m.minutes,
+        summary:m.summary,art:this.art(m)}))})
+  },
+  useDish(e){
+    if(this.data.sheet!=='course'||this.checkTime())return
+    const id=e.currentTarget.dataset.id
+    if(!this.substitutes.some(m=>m.id===id))return
+    this.working=sets.replace(this.substitutes,this.working,this.data.courseKey,id)
+    this.autoDraft=false
+    this.paintSet()
+  },
+  undoCourse(e){
+    if(this.data.sheet!=='set'||this.checkTime())return
+    const key=e.currentTarget.dataset.key
+    const old=this.original.find(m=>m.course===key)
+    if(!old)return
+    this.working=sets.replace(this.original,this.working,key,old.id)
+    this.autoDraft=false
+    this.paintSet()
+  },
+  courseDetail(e){
+    const {key,id}=e.currentTarget.dataset
+    const source=this.data.sheet==='course'?this.substitutes:this.working
+    const meal=source.find(m=>id?m.id===id:m.course===key)
+    if(meal)this.showRecipes([meal],this.data.sheet)
+  },
+  recommended(){
+    const slot=this.data.changing,locks={}
+    for(const r of this.data.rows)if(r.slot!==slot&&r.meal)locks[r.slot]=r.meals.map(m=>m.id)
+    return plan({...this.ctx,locks}).find(r=>r.slot===slot)
+  },
+  resetSet(){
+    if(this.data.sheet!=='set'||this.checkTime())return
+    this.working=this.recommended().meals
+    this.autoDraft=true
+    this.paintSet()
+  },
+  confirmSet(){
+    if(this.data.sheet!=='set'||this.checkTime()||!this.working.length)return
+    const slot=this.data.changing
+    const pool=available(slot,this.ctx,this.data.rows)
+    const ids=this.working.map(m=>m.id)
+    const meals=sets.arrange(pool,ids)
+    if(sets.changes(this.working,meals).length||meals.length!==ids.length){
+      this.close();this.refresh();message('菜谱已变化，请重新选菜');return
+    }
+    if(this.autoDraft){this.unlock();return}
+    this.saveMeals(slot,meals)
+    message(this.data.swapTitle+'已确认')
+  },
+  saveMeals(slot,meals){
+    this.ctx.locks[slot]=meals.map(m=>m.id)
+    this.profile.choices[this.ctx.date]=this.ctx.locks
+    this.persist()
+    this.render(swap(this.data.rows,slot,meals))
+    this.close()
+  },
+  paintChoices(){
+    const {items,ids,more}=choices(this.pool,this.selected,this.count)
+    this.selected=ids
+    this.setData({options:items.map(m=>({...m,art:this.art(m)})),selectedCount:ids.length,more})
+  },
+  more(){this.count+=4;this.paintChoices()},
+  choose(e){
+    const item=this.data.options[e.currentTarget.dataset.index]
+    if(!item)return
+    this.selected=toggleId(this.selected,item.id)
+    this.paintChoices()
+  },
+  confirm(){
+    if(this.checkTime()||!this.selected.length)return
+    const slot=this.data.changing
+    const pool=available(slot,this.ctx,this.data.rows)
+    const meals=this.selected.map(id=>pool.find(m=>m.id===id)).filter(Boolean)
+    if(meals.length!==this.selected.length){this.close();this.refresh();message('菜谱已变化，请重新选择');return}
+    this.saveMeals(slot,meals)
+  },
+  unlock(){
+    if(this.checkTime())return
+    const slot=this.data.changing
+    delete this.ctx.locks[slot]
+    const replacement=this.recommended()
+    this.persist()
+    this.render(this.data.rows.map(r=>r.slot===slot?replacement:r))
+    this.close()
+  },
+  coverError(e){
+    const {id,src}=e.currentTarget.dataset
+    const row=this.data.rows.find(r=>r.meal&&r.meal.id===id)
+    const url=src||(row&&row.meal.cover)
+    if(!id||!url||this.broken.has(url))return
+    this.broken.add(url)
+    this.render(this.data.rows.map(r=>r.meal&&r.meal.id===id&&r.meal.cover===url?
+      {...r,meal:{...r.meal,cover:''}}:r))
+    const sheet=this.data.sheet
+    if(sheet==='detail')this.focusRecipe(this.data.detailIndex)
+    if(sheet==='swap'||(sheet==='detail'&&this.data.back==='swap'))this.paintChoices()
+    if(this.working&&this.data.courseRows){
+      this.setData({courseRows:this.data.courseRows.map(c=>({...c,art:this.art(c.meal)}))})
+    }
+    if(this.substitutes&&this.data.replacements){
+      this.setData({replacements:this.data.replacements.map((r,i)=>({...r,art:this.art(this.substitutes[i])}))})
+    }
+  },
+  close(){
+    if(this.data.sheet==='settings'){this.mineBack();return}
+    if(this.data.sheet==='record'&&this.fromMine){this.fromMine=false;this.settings();return}
+    if(this.data.sheet==='detail'&&this.data.back){this.setData({sheet:this.data.back});return}
+    if(this.data.sheet==='course'){this.paintSet();return}
+    this.seq++
+    this.setData({sheet:'',busy:false,status:''})
+  }
+})

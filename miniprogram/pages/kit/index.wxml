@@ -1,0 +1,51 @@
+<view class="d-page">
+  <view class="d-hero banner">
+    <image class="portrait" mode="aspectFit" src="/assets/portraits/home.png" />
+    <view class="d-meta">初月 · 离线样例</view>
+    <view class="d-title">月子第 <text class="day">8</text> 天</view>
+    <view class="quote">先把这一顿吃舒服，</view><view class="quote">其他事晚一点再说。</view>
+  </view>
+  <view class="d-sheet main">
+    <view class="d-note meal">
+      <view class="meal-text">
+        <view class="d-meta">午餐 · {{meal.time}} 分钟</view>
+        <view class="d-heading">{{meal.title}}</view>
+        <view class="d-meta">{{meal.ingredients}}</view>
+        <button class="d-btn swap" hover-class="d-pressed" bindtap="openMenu">换一份</button>
+      </view>
+      <image class="bowl" mode="aspectFit" src="{{meal.src}}" />
+    </view>
+    <view class="d-row status">
+      <text class="d-heading">素材检查</text><text class="d-chip">已加载 {{loaded}} / {{total}}</text>
+    </view>
+    <view class="d-meta">点图片查看资源路径。换餐只在本页生效。</view>
+    <view wx:for="{{errors}}" wx:key="*this" class="d-accent">加载失败 {{item}}</view>
+    <view wx:for="{{groups}}" wx:key="key" wx:for-item="group">
+      <view class="d-row d-heading">{{group.title}} · {{group.items.length}}</view>
+      <view class="d-grid">
+        <view class="tile-wrap" wx:for="{{group.items}}" wx:key="src" data-path="{{item.src}}" data-name="{{item.label}}" bindtap="showName">
+          <view class="d-tile tile {{group.key === 'icons' ? 'ink' : ''}}">
+            <image class="d-tile-img thumb" mode="aspectFit" src="{{item.src}}" data-path="{{item.src}}" bindload="loaded" binderror="failed" />
+          </view>
+          <view class="d-meta">{{item.label}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+<block wx:if="{{open}}">
+  <view class="d-mask" bindtap="closeMenu"></view>
+  <view class="d-modal">
+    <view class="d-row"><text class="d-title">换一份午餐</text><button class="dismiss" bindtap="closeMenu">关闭</button></view>
+    <view class="d-meta">只替换今天的午餐</view>
+    <block wx:for="{{meals}}" wx:key="id">
+    <view wx:if="{{index > 0}}" class="choice d-row {{index === chosen ? 'd-selected' : ''}}" data-index="{{index}}" bindtap="choose">
+      <image class="mini" src="{{item.src}}" mode="aspectFit" />
+      <view class="meal-text"><view>{{item.title}}</view><view class="d-meta">{{item.time}} 分钟 · {{item.ingredients}}</view></view>
+      <text class="d-accent">{{index === chosen ? '✓' : '○'}}</text>
+    </view>
+    </block>
+    <button class="d-btn" bindtap="confirm" hover-class="d-pressed">就吃这份</button>
+    <button class="dismiss reset" bindtap="reset">恢复原菜单</button>
+  </view>
+</block>

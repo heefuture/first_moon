@@ -1,0 +1,18 @@
+{
+  "pages": [
+    "pages/today/index"
+  ],
+  "permission": {
+    "scope.userFuzzyLocation": {
+      "desc": "仅在你点选定位时，用于在本机匹配附近的天气城市"
+    }
+  },
+  "requiredPrivateInfos": ["getFuzzyLocation"],
+  "window": {
+    "navigationBarTitleText": "初月 · 今天吃什么",
+    "navigationBarBackgroundColor": "#FFD8C4",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFF9F5"
+  },
+  "sitemapLocation": "sitemap.json"
+}

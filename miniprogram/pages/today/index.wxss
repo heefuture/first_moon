@@ -1,0 +1,181 @@
+@import "./cards.wxss";
+@import "./mine.wxss";
+page{background:#fff7ef}
+button{display:block;margin:0;padding:0;border:0;background:transparent;text-align:inherit;font-size:inherit;color:inherit;line-height:inherit;border-radius:0}
+button::after{border:0}
+button[disabled]{color:#c8b9b2;background:transparent}
+.accent,.tab.accent{color:#c44324}
+.home{color:#492818;background:#ffdfcf;min-height:100vh}
+.mast{height:374rpx;position:relative;box-sizing:border-box;overflow:hidden;background:radial-gradient(ellipse at 64% 58%,#fff2d9 0%,#ffded1 64%,#ffd8c7 100%);padding:26rpx 0 0 36rpx}
+.orb{position:absolute;top:29rpx;right:229rpx;width:152rpx;height:152rpx;border-radius:50%;background:radial-gradient(circle at 35% 45%,#ffdda1,#ffc98185)}
+.portrait{position:absolute;top:-93rpx;right:-13rpx;width:391rpx;height:632rpx}
+.brand,.location,.monthBar,.week,.topLine,.shortcuts,.tabs,.option,.actions,.change,.mealHeading,.badge,.card,.meal,.shortcut,.tick{display:flex;align-items:center}
+.brand,.month,.heroTitle,.welcome,.sheetTitle{font-family:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif}
+.brand{height:60rpx;position:relative;font-size:42rpx;font-weight:700}
+.mark{width:49rpx;height:49rpx;margin-right:5rpx}
+.location{height:70rpx;font:400 23rpx/1.2 -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;padding:0 10rpx;margin-left:14rpx;color:#824127}
+.pin{width:15rpx;height:15rpx;transform:rotate(-45deg);border:2rpx solid #a45233;border-radius:50% 50% 50% 0;margin:-5rpx 9rpx 0 0}
+.pin::after{content:"";display:block;width:5rpx;height:5rpx;border-radius:50%;background:#a45233;margin:5rpx}
+.caret{margin-left:7rpx;font-size:26rpx;margin-top:-9rpx}
+.heroTitle{margin-top:10rpx;height:106rpx;line-height:106rpx;position:relative;font-weight:700;font-size:58rpx;letter-spacing:2rpx;width:400rpx}
+.big{color:#e54c2d;font:700 86rpx/1 Georgia,serif;vertical-align:-5rpx;margin:0 8rpx}
+.welcome{position:relative;font-size:29rpx;letter-spacing:1.2rpx;line-height:1.45;margin-top:10rpx;font-weight:600}
+.paper{position:relative;margin:-37rpx 6rpx 0;border-radius:50rpx 50rpx 0 0;background:linear-gradient(#fffaf7,#fffdfb);padding:16rpx 16rpx calc(126rpx + env(safe-area-inset-bottom));min-height:calc(100vh - 337rpx);box-sizing:border-box;border:1px solid #fffcfa}
+.monthBar,.topLine,.shortcuts{justify-content:space-between}
+.monthBar{height:65rpx;padding:0 21rpx}
+.month{font-weight:700;color:#be4120;font-size:42rpx}
+.link{font-size:30rpx;color:#af391b;font-weight:500;line-height:82rpx}
+.arrow{font-size:43rpx;vertical-align:-2rpx;line-height:1}
+.week{margin:6rpx 0 13rpx;align-items:flex-start}
+.weekday{width:14.2857%;text-align:center;color:#876757;font-size:26rpx}
+.num{width:58rpx;height:58rpx;line-height:58rpx;border-radius:50%;font-size:32rpx;color:#462619;margin:3rpx auto 0}
+.weekday[disabled] .num{color:inherit}
+.num.current,.detail,.d-btn,.checked .tick,.featured .badge{color:white;background:linear-gradient(140deg,#f97547,#da4225)}
+.num.accent{color:#c44324}
+.shortcuts{gap:14rpx;margin:10rpx 0 0}
+.shortcut{font-size:28rpx;border-radius:24rpx;background:linear-gradient(145deg,#ffead6,#ffe6d4);width:49%;height:121rpx;justify-content:center;font-weight:500}
+.tileArt{width:138rpx;height:116rpx;margin-right:6rpx}
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:8;background:#fffdfa;border-top:1px solid #efdfd7;justify-content:space-around;padding:10rpx 0 calc(11rpx + env(safe-area-inset-bottom))}
+.tab{width:30%;text-align:center;font-size:24rpx;color:#77584a}
+.tabArt{display:block;width:47rpx;height:47rpx;margin:0 auto}
+.d-modal{max-height:86vh;background:#fffcf9;padding:15rpx 30rpx calc(30rpx + env(safe-area-inset-bottom))}
+.grip{width:78rpx;height:8rpx;background:#e5cfc4;border-radius:8rpx;margin:0 auto 6rpx}
+.sheetTitle{font-size:45rpx;font-weight:700}
+.close{font-size:50rpx;color:#7b5544;width:72rpx;height:80rpx;line-height:70rpx;text-align:center}
+.small,.sub,.tiny,.meta{color:#795744}
+.small,.sub{font-size:26rpx}
+.sub{margin:0 0 20rpx}
+.notice{text-align:center;padding:12rpx}
+.pickList,.cityList{overflow-y:auto;max-height:44vh;overscroll-behavior:contain}
+.d-modal .d-btn{width:100%}
+.d-modal .foot{position:sticky;bottom:0}
+.monthBar .arrow{margin-left:8rpx}
+.option{padding:13rpx 18rpx 13rpx 8rpx;min-height:142rpx;margin:0 0 14rpx;border:2rpx solid #eedcd0;border-radius:26rpx;background:#fffdfb}
+.option.checked{border-color:#ed653e;background:#ffecdf}
+.choiceArt{flex-shrink:0;width:148rpx;height:134rpx;margin:0 12rpx 0 0}
+.grow{flex:1;min-width:0}
+.choiceName{font-size:31rpx;font-weight:650}
+.tiny{font-size:24rpx}
+.peek{padding:10rpx 20rpx 10rpx 0;color:#b63c21}
+.method{text-align:center;color:#963819;min-width:118rpx;font-size:30rpx;border-right:1px solid #ebccbc;margin:0 26rpx 0 0;padding:8rpx 10rpx 8rpx 0;font-weight:600}
+.duration{font-size:23rpx;font-weight:400;color:#855740;margin-top:4rpx}
+.tick{border:2rpx solid #b99783;border-radius:50%;width:41rpx;height:41rpx;justify-content:center;font-size:29rpx;margin-left:10rpx}
+.checked .tick{border-color:#ee5e39}
+.foot{background:#fffcf9;padding-top:18rpx}
+.full{width:100%;text-align:center}
+.group{font-size:32rpx;font-weight:650;margin:22rpx 0 12rpx}
+.primary{margin-top:24rpx}
+.input{box-sizing:border-box;padding:0 24rpx;border-radius:22rpx;background:#ffefe6;height:88rpx;width:100%}
+.cityList,.chips{display:flex;flex-wrap:wrap;margin:14rpx 0}
+.cityList{max-height:36vh}
+.cityItem{width:25%;font-size:28rpx;text-align:center;line-height:82rpx}
+.tag,.ingredient{font-size:27rpx;padding:13rpx 20rpx;background:#fff0e5;border-radius:20rpx;margin:0 10rpx 12rpx 0}
+.avoid{background:#743523;color:white}
+.want{background:#a3521d;color:white}
+.step{line-height:1.7;margin-bottom:16rpx}
+.photo{width:100%;height:50vh}
+/* D 版午晚餐 */
+.setSheet{background:linear-gradient(#fff1e6,#fffbf7 250rpx);max-height:90vh}
+.setHeading,.setIntro,.setRow,.courseInfo,.courseLine,.swapOne,.replaceRow{display:flex;align-items:center}
+.setHeading{gap:15rpx}
+.setSun{height:54rpx;width:54rpx}
+.setIntro{justify-content:space-between;font-size:27rpx;line-height:55rpx;min-height:55rpx;margin:0 0 22rpx 4rpx;color:#795443}
+.resetSet,.undoDish{font-size:26rpx;color:#b5361e;padding:0 12rpx}
+.setList,.courseList{max-height:53vh;overflow-y:auto;overscroll-behavior:contain}
+.setList{background:#fffefd;border:2rpx solid #f4dfd1;border-radius:30rpx}
+.setRow{padding:10rpx 18rpx 10rpx 10rpx;min-height:143rpx;border-top:1px solid #f5e7df;box-sizing:border-box}
+.setRow:first-child{border:0}
+.replaced{background:#fff0e4}
+.courseInfo{flex:1;min-width:0}
+.courseArt{width:132rpx;height:121rpx;margin:0 15rpx 0 3rpx;flex-shrink:0}
+.courseLine{margin-bottom:7rpx;gap:14rpx}
+.courseTag{padding:3rpx 13rpx;border-radius:12rpx;background:#fff0d4;font-size:23rpx;font-weight:600;color:#95530f}
+.courseTag.meat{background:#ffe4d8;color:#ae381c}
+.courseTag.veg{background:#e9f2df;color:#4c662d}
+.courseTag.soup{background:#f4e6de;color:#855037}
+.minutes{font-size:24rpx;color:#875f49}
+.courseName{font-size:31rpx;line-height:1.45;color:#432414;font-weight:600}
+.next{font-size:34rpx;font-weight:400;color:#b58d73;margin-left:8rpx}
+.swapSide{display:flex;align-items:center;flex-direction:column}
+.swapOne,.takeDish{background:#fff2e9;border-radius:40rpx;border:2rpx solid #f8d6c2;color:#ad381b;font-size:25rpx;font-weight:500;justify-content:center;line-height:64rpx;padding:0 19rpx}
+.swapOne .swapArt{width:29rpx;height:29rpx;margin-left:0}
+.replaced .swapOne{background:#fffaf6}
+.undoDish{line-height:56rpx;margin-bottom:-6rpx}
+.setFoot{padding-top:26rpx;background:#fffbf7}
+.setFoot .tiny{padding-bottom:12rpx}
+.replaceRow{border:2rpx solid #f0d9cb;background:white;border-radius:26rpx;padding:15rpx 20rpx 15rpx 9rpx;margin-bottom:13rpx;min-height:93rpx}
+.replaceRow:last-child{margin-bottom:0}
+.replaceRow .method{font-size:27rpx;min-width:108rpx;padding:5rpx 16rpx 5rpx 8rpx;margin-right:20rpx}
+.replaceRow .tiny{margin-top:4rpx;line-height:1.5}
+.replaceRow .choiceArt{width:126rpx;height:108rpx}
+.takeDish{padding:0 26rpx}
+.backSet{margin-top:16rpx}
+.emptyCourse{padding:0 25rpx}
+@media(max-height:680px){.setList,.courseList{max-height:44vh}.setRow{min-height:124rpx}.courseArt{height:106rpx}}
+/* 菜谱图片与格纹桌布 */
+.miniScene,.foodScene{position:relative;display:flex;align-items:center;justify-content:center;isolation:isolate}
+.miniScene{width:190rpx;height:154rpx;flex-shrink:0;margin:0 20rpx 0 2rpx}
+.courseArt,.miniScene .choiceArt{position:relative;width:100%;height:100%;margin:0;filter:drop-shadow(0 7rpx 5rpx rgba(143,68,22,.12))}
+.miniCloth,.checkCloth,.homeCloth{
+  position:absolute;
+  background-color:#fff2dc;
+  background-image:linear-gradient(90deg,rgba(239,118,62,.25) 50%,transparent 50%),linear-gradient(rgba(239,118,62,.25) 50%,transparent 50%);
+  background-size:24rpx 24rpx;
+  transform:rotate(-12deg) skew(14deg);
+  box-shadow:0 5rpx 8rpx rgba(179,87,32,.10)
+}
+.miniCloth{width:86%;height:53%;left:7%;top:39%;border-radius:14rpx;opacity:.7}
+.homeCloth{right:16rpx;bottom:46rpx;width:210rpx;height:115rpx;border-radius:14rpx;background-size:27rpx 27rpx;opacity:.85}
+.featured .dishArt{right:3rpx;width:240rpx;height:234rpx;filter:drop-shadow(0 8rpx 8rpx rgba(143,68,22,.13))}
+.setRow{min-height:176rpx;padding:10rpx 14rpx 10rpx 10rpx}
+.setRow .courseTag{font-size:24rpx;padding:1rpx 11rpx}
+.courseLine{gap:13rpx;margin-bottom:7rpx}
+.minutes{font-size:24rpx}
+.courseName{font-size:32rpx}
+.setRow .swapOne{padding:0 14rpx}
+.setList,.courseList{max-height:56vh}
+.replaceRow{padding:10rpx 20rpx 10rpx 10rpx;margin-bottom:15rpx;border-radius:28rpx}
+.replaceRow .miniScene{width:198rpx;height:150rpx}
+.takeDish{padding:0 20rpx}
+.cookTime,.recipeFacts,.chapter,.doStep,.recipeBar,.plateTab,.plateTabs,.portion{display:flex;align-items:center}
+.cookTime{font-size:24rpx;line-height:1.5;color:#7f5038;margin-top:2rpx}
+.timeMark{height:28rpx;width:28rpx;margin-right:8rpx}
+.option{padding:12rpx 18rpx 12rpx 6rpx}
+.option .tiny{line-height:1.68}
+.option .choiceName{line-height:1.4}
+@media(max-height:680px){.setList,.courseList,.pickList{max-height:46vh}}
+/* 单菜详情沿用 D-01 的上图下文结构，整餐可切换菜品。 */
+.d-modal.recipeSheet{display:flex;flex-direction:column;top:0;max-height:100%;padding:0;border-radius:0;overflow:hidden;background:#ffebdd}
+.recipeBar{position:relative;flex-shrink:0;justify-content:space-between;height:94rpx;color:#432317;font-size:37rpx;font-weight:700;background:#ffe4d5}
+.recipeBar,.dishTitle,.chapter{font-family:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif}
+.backButton{width:96rpx;height:86rpx;text-align:center}
+.backArt{width:45rpx;height:45rpx;vertical-align:middle}
+.plateTabs{padding:2rpx 23rpx 8rpx;gap:10rpx;overflow-x:auto;flex-shrink:0;background:#ffe4d5}
+.plateTab{justify-content:center;flex:1;min-width:150rpx;white-space:nowrap;line-height:65rpx;padding:0 12rpx;border-radius:48rpx;box-sizing:border-box;color:#825539;font-size:26rpx;border:2rpx solid transparent}
+.plateTab.on{background:#fffaf5;color:#ad341a;font-weight:600;border-color:#f3b291}
+.tabPic{width:63rpx;height:57rpx;margin-right:7rpx;flex-shrink:0}
+.recipe{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:#fffdf9}
+.foodScene{height:460rpx;background:radial-gradient(ellipse 75% 67% at 42% 60%,#fff5df 5%,#ffe4d5 100%);overflow:hidden}
+.twig{width:210rpx;height:158rpx;position:absolute;right:-12rpx;top:-22rpx;transform:rotate(194deg);opacity:.88}
+.checkCloth{width:73%;height:49%;top:33%;left:13%;border-radius:35rpx;background-size:51rpx 51rpx;box-shadow:2rpx 10rpx 25rpx rgba(179,87,32,.19)}
+.heroFood{height:394rpx;width:518rpx;position:relative;left:-26rpx;top:-13rpx;filter:drop-shadow(4rpx 17rpx 12rpx rgba(152,74,20,.22))}
+.spoon{position:absolute;z-index:2;top:35%;right:10%;width:73rpx;height:100rpx;border-radius:50% 50% 46% 46%;transform:rotate(29deg);background:radial-gradient(ellipse at 53% 57%,#e79c57 12%,#c77a3c 57%,#f7bf82 64%);box-shadow:6rpx 7rpx 11rpx #a859264a}
+.handle{position:absolute;left:25rpx;top:94rpx;width:23rpx;height:173rpx;background:linear-gradient(90deg,#c57232,#f9c48e 58%,#df934d);border-radius:0 0 15rpx 15rpx;box-shadow:6rpx 7rpx 10rpx #a8592633}
+.recipePaper{position:relative;background:#fffdf9;border-radius:46rpx 46rpx 0 0;padding:27rpx 40rpx 36rpx}
+.foodScene+.recipePaper{margin-top:-32rpx}
+.dishTitle{font-size:49rpx;font-weight:700;letter-spacing:1rpx;line-height:1.4}
+.recipeFacts{margin:10rpx 0;color:#77452b;font-size:28rpx}
+.recipeFacts .timeMark{width:34rpx;height:34rpx}
+.fact{padding-left:26rpx;margin-left:26rpx;line-height:30rpx;border-left:2rpx solid #debda4}
+.chapter{gap:12rpx;margin:24rpx 0 8rpx;font-size:37rpx;font-weight:700;letter-spacing:2rpx}
+.chapterArt{width:79rpx;height:74rpx}
+.brush{background:linear-gradient(transparent 69%,#ffdfc6 69%,#ffdfc6 94%,transparent 94%);padding:0 10rpx 0 2rpx}
+.mise{display:flex;flex-wrap:wrap;justify-content:space-between}
+.portion{width:46.5%;justify-content:space-between;line-height:1.45;min-height:67rpx;font-size:27rpx;border-bottom:1px solid #f4e4d8}
+.amount{color:#7b492f;white-space:nowrap;margin-left:10rpx}
+.doStep{align-items:flex-start;gap:19rpx;font-size:29rpx;line-height:1.72;padding:15rpx 0;border-bottom:1px dashed #f3ddcd}
+.stepNo{border-radius:50%;color:#b64122;display:block;background:#ffdfc8;min-width:48rpx;text-align:center;line-height:48rpx;font-weight:600}
+.stepText{flex:1}
+.why{padding:26rpx 0 10rpx;color:#9d482e;font-size:26rpx}
+.recipeFoot{flex-shrink:0;padding:17rpx 32rpx calc(18rpx + env(safe-area-inset-bottom));border-top:1px solid #f4e4d8;background:#fffdf9}
+.copyMark{width:40rpx;height:40rpx;margin-right:18rpx}

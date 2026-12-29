@@ -1,0 +1,36 @@
+<view class="screen">
+  <view class="mast">
+    <view class="badge">{{mode}}</view>
+    <view class="title">初月 · 菜谱联调</view>
+    <view class="small">测试专用 · 模拟配料与步骤，不能作为饮食指导</view>
+  </view>
+  <view class="card">
+    <view class="section">{{status}}</view>
+    <view wx:if="{{ready}}" class="numbers">{{revision}}</view>
+    <view wx:if="{{ready}}" class="small">{{info}}</view>
+    <button class="primary" disabled="{{busy}}" bindtap="refresh">重新拉取</button>
+    <view class="controls" wx:if="{{local}}">
+      <button data-action="update" bindtap="simulate" disabled="{{busy}}">新增样本</button>
+      <button data-action="remove" bindtap="simulate" disabled="{{busy}}">撤回鸡片</button>
+      <button data-action="pause" bindtap="simulate" disabled="{{busy}}">暂停</button>
+      <button data-action="resume" bindtap="simulate" disabled="{{busy}}">恢复</button>
+      <button data-action="disconnect" bindtap="simulate" disabled="{{busy}}">断网</button>
+      <button data-action="reconnect" bindtap="simulate" disabled="{{busy}}">重连</button>
+    </view>
+  </view>
+  <block wx:if="{{ready}}">
+    <view class="card">
+      <view class="heading"><view class="section">本地配餐</view><button class="filter" bindtap="filterEgg">{{exclude?'恢复鸡蛋':'排除鸡蛋'}}</button></view>
+      <view class="small">固定第 8 天 · 仅用于复现排序</view>
+      <view class="row" wx:for="{{rows}}" wx:key="slot"><text class="slot">{{item.label}}</text><text class="name">{{item.names}}</text></view>
+    </view>
+    <view class="card">
+      <view class="section">当前可见样本 · {{list.length}}</view>
+      <view class="small">点菜名核对下发的配料和步骤</view>
+      <view class="sample" wx:if="{{selected}}"><view>{{selected.title}} · {{selected.ingredients}}</view><view>{{selected.step}}</view></view>
+      <view class="list">
+        <button wx:for="{{list}}" wx:key="id" bindtap="inspect" data-id="{{item.id}}">{{item.title}}</button>
+      </view>
+    </view>
+  </block>
+</view>

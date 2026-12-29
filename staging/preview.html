@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初月 · 菜谱联调 · 本地模拟</title>
+<style>
+html{font-size:min(13.333333vw,58px);background:#f9eade}
+body{margin:auto;max-width:7.5rem;background:#fff6ee;min-height:100vh;box-shadow:0 0 48px #824a2720}
+button{cursor:pointer;font-family:inherit;box-sizing:border-box}button:hover{filter:brightness(.97)}
+/*WXSS*/
+body{color:#492819;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+</style>
+<main id="app"></main>
+<script>
+'use strict'
+const app=document.querySelector('#app')
+const loaders=Object.create(null),modules=Object.create(null)
+function use(name){
+  if(modules[name])return modules[name].exports
+  const mod=modules[name]={exports:{}}
+  const dir=name.substring(0,name.lastIndexOf('/')+1)
+  loaders[name](mod,id=>use(dir+id.slice(2)))
+  return mod.exports
+}
+function escapeText(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function element(tag,a,inner){
+  if(tag==='block')return inner
+  const el=tag==='button'?'button':tag==='text'?'span':'div'
+  let attrs=''
+  for(const [k,v] of Object.entries(a)){
+    if(k==='disabled'&&v==='true')attrs+=' disabled'
+    if(k==='class'||k.startsWith('data-')||k==='bindtap')attrs+=' '+(k==='bindtap'?'data-tap':k)+'="'+escapeText(v)+'"'
+  }
+  return '<'+el+attrs+'>'+inner+'</'+el+'>'
+}
+let page
+function Page(p){page=p;p.setData=patch=>{Object.assign(p.data,patch);app.innerHTML=render(p.data)}}
+/*WXML*/
+/*MODULES*/
+use('index')
+app.addEventListener('click',event=>{
+  const b=event.target.closest('button[data-tap]')
+  if(b&&!b.disabled)page[b.dataset.tap]({currentTarget:b})
+})
+document.addEventListener('visibilitychange',()=>document.hidden?page.onHide():page.onShow())
+page.onLoad()
+</script>
+</html>

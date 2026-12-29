@@ -1,0 +1,22 @@
+page{background:#fff6ee;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#492819}
+.screen{padding:0 28rpx 64rpx;background:linear-gradient(#ffdbca 0,#fff6ee 520rpx)}
+.mast{padding:54rpx 16rpx 28rpx}
+.badge{display:inline-block;background:#fff6e8;border-radius:32rpx;font-size:24rpx;padding:8rpx 18rpx;color:#a53d23}
+.title,.section{font-family:"Songti SC","Noto Serif CJK SC",SimSun,serif;font-weight:700}
+.title{font-size:54rpx;margin:18rpx 0 12rpx}
+.section{font-size:35rpx;line-height:1.5}
+.small,.numbers{font-size:25rpx;line-height:1.65;color:#825948}
+.numbers{margin-top:12rpx;font-size:29rpx;color:#a63e21}
+.card{padding:30rpx;background:#fffefb;border:1px solid #f6ddce;border-radius:38rpx;margin-bottom:22rpx}
+button{color:#974225;background:#fff3e9;border:0;font-size:27rpx;line-height:72rpx;border-radius:22rpx;padding:0 6rpx;margin:0}
+button::after{border:0}
+.primary{display:block;font-size:30rpx;background:linear-gradient(120deg,#ed7148,#d84924);color:white;width:100%;margin:24rpx 0 0;line-height:84rpx;border-radius:48rpx}
+.controls,.list{display:flex;flex-wrap:wrap;gap:12rpx;margin-top:19rpx}
+.controls button{width:calc((100% - 24rpx) / 3)}
+.list button{width:calc(50% - 6rpx)}
+.sample{background:#fff3e7;line-height:1.7;font-size:27rpx;margin-top:15rpx;padding:20rpx;border-radius:20rpx}
+.heading,.row{display:flex;align-items:center;justify-content:space-between}
+.filter{font-size:25rpx;padding:0 24rpx;line-height:61rpx;border-radius:42rpx}
+.row{border-top:1px solid #f6e7db;padding:19rpx 0 0;margin-top:18rpx;align-items:flex-start;font-size:28rpx;line-height:1.6}
+.slot{color:#b44325;width:98rpx;font-weight:600}
+.name{flex:1}

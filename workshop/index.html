@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>初月 · 菜谱工作台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fce6d5"/><path d="M31 11a15 15 0 1 0 5 21A14 14 0 0 1 31 11" fill="#c06e49"/><path d="M28 29q-1-10 11-11-1 11-11 11M27 26q-7-3-5-11 7 3 5 11" fill="#648477"/></svg><b>初月</b> <span>菜谱工作台</span></div>
+  <div class="tools"><span id="saved"></span><button data-act="files">导入与导出</button><button class="solid" data-act="new">＋ 新建菜谱</button></div>
+</div></header>
+<div id="warning" role="alert" hidden></div>
+<main>
+  <aside id="library" class="sheet">
+    <div class="inner"><div class="row"><h2>菜谱库 <small id="count"></small></h2><button class="link" data-act="reset">显示全部</button></div>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg><input id="search" type="search" aria-label="查找菜谱或食材" placeholder="搜索菜名、食材或编号"></label>
+    <div class="filters"><select id="course" aria-label="筛选分类"></select><select id="status" aria-label="筛选审校状态"></select></div></div>
+    <nav id="list" aria-label="菜谱列表"></nav>
+    <div class="foot"><button class="link" data-act="dictionary">查看食材字典与关联菜谱 →</button></div>
+  </aside>
+  <div id="work">
+    <section class="sheet" id="hero"></section>
+    <div class="layout">
+      <section class="sheet form"><div id="tabs" role="group" aria-label="录入步骤"></div>
+        <div id="content"></div><div id="pager"></div>
+      </section>
+      <aside id="summary"></aside>
+    </div>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="circle" aria-label="关闭" data-act="close">×</button></div><div id="dialog"></div></dialog>
+<input type="file" hidden id="file" accept="application/json,.json">
+<script src="seed.js"></script><script src="validate.js"></script><script src="storage.js"></script><script src="core.js"></script><script src="app.js"></script>
+</body>
+</html>

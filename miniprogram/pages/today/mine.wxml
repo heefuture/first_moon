@@ -1,0 +1,97 @@
+<view class="d-modal mineSheet">
+  <view class="mineNav {{panel?'mineSubNav':''}}">
+    <button class="mineBack" bindtap="mineBack" aria-label="{{panel?'返回我的':'返回首页'}}">
+      <image class="mineArrow" src="/assets/icons/back.png" mode="aspectFit"/>返回
+    </button>
+    <text wx:if="{{panel}}" class="mineSubTitle">{{mineTitle}}</text>
+  </view>
+  <block wx:if="{{!panel}}">
+    <view class="mineLayout">
+      <view class="mineHero">
+        <view class="mineSun"></view>
+        <view class="mineWindow"></view>
+        <image class="mineFlowers" src="/assets/spot/flowers.png" mode="aspectFit"/>
+        <image class="minePortrait" src="/assets/portraits/reading.png" mode="aspectFit"/>
+        <text class="mineSpark">✦</text><text class="mineSpark smallStar">✦</text>
+        <view class="mineName">我的</view>
+        <view class="mineDay" wx:if="{{mineDay && mineDay<=42}}">月子第<text class="mineNumber">{{mineDay}}</text>天</view>
+        <view class="mineMotto" wx:if="{{!mineDay || mineDay>42}}">照顾自己，慢慢来</view>
+      </view>
+      <view class="minePaper mineScroll">
+        <view wx:for="{{mineGroups}}" wx:key="title" class="mineGroup">
+          <view class="mineHeading">{{item.title}}</view>
+          <view class="mineCard">
+            <button wx:for="{{item.rows}}" wx:key="key" class="mineRow" bindtap="mineItem" data-key="{{item.key}}" aria-label="{{item.name+'，'+(item.key==='quick'?(draftQuick?'已开启':'未开启'):(item.value||'查看'))}}">
+              <image class="mineIcon" mode="aspectFit" src="/assets/spot/{{item.icon}}.png"/>
+              <text class="mineLabel">{{item.name}}</text>
+              <view wx:if="{{item.key==='quick'}}" class="mineSwitch {{draftQuick?'enabled':''}}"><view class="mineThumb"></view></view>
+              <block wx:if="{{item.key!=='quick'}}">
+                <text class="mineValue">{{item.value||''}}</text>
+                <image class="mineChevron" src="/assets/icons/forward.png" mode="aspectFit"/>
+              </block>
+            </button>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="tabs mineTabs">
+      <button class="tab" bindtap="mineToday"><image class="tabArt" src="/assets/icons/today.png"/>今天</button>
+      <button class="tab" bindtap="record"><image class="tabArt" src="/assets/icons/records.png"/>记录</button>
+      <view class="tab accent"><image class="tabArt" src="/assets/icons/mine-on.png"/>我的</view>
+    </view>
+  </block>
+  <block wx:if="{{panel}}">
+    <view class="mineContent">
+      <view class="mineIntro">
+        <image class="mineIntroIcon" mode="aspectFit" src="/assets/spot/{{panelIcon}}.png"/>
+        <view class="introCopy">
+          <block wx:if="{{panel==='exclude'}}">哪些食材需要避开？</block>
+          <block wx:if="{{panel==='prefer'}}">家里有或想吃什么？</block>
+          <block wx:if="{{panel==='start'}}">从哪天开始坐月子？</block>
+          <block wx:if="{{panel==='storage'}}">记住我的选择</block>
+          <block wx:if="{{panel==='privacy'}}">你的信息用在哪里</block>
+          <block wx:if="{{panel==='about'}}">初月 · 每日陪伴</block>
+        </view>
+      </view>
+      <view class="mineDetails" wx:if="{{panel==='exclude'||panel==='prefer'}}">
+        <view class="mineHelp">{{panel==='exclude'?'选中的食材将从推荐和换菜列表中排除。':'优先推荐含这些食材的菜。已忌口的食材不可选。'}}</view>
+        <view class="ingredientGroup" wx:for="{{filters}}" wx:key="title">
+          <view class="foodType"><image class="foodTypeArt" mode="aspectFit" src="/dishes/{{item.icon}}.png"/>{{item.title}}</view>
+          <view class="mineTags">
+            <button wx:for="{{item.rows}}" wx:key="name" data-key="{{item.name}}" data-kind="{{panel}}" bindtap="pick" class="mineChip {{(panel==='exclude'?item.excluded:item.preferred)?'selected':''}}" disabled="{{panel==='prefer' && item.excluded}}" aria-pressed="{{panel==='exclude'?item.excluded:item.preferred}}">{{item.name}}</button>
+          </view>
+        </view>
+        <view class="mineHint" wx:if="{{panel==='exclude'}}">如有过敏，请另行核实配料和交叉接触风险。</view>
+      </view>
+      <view class="mineDetails" wx:if="{{panel==='start'}}">
+        <view class="mineHelp">这一天算作月子第 1 天。首页会按日期更新天数和餐单。</view>
+        <picker mode="date" end="{{today}}" value="{{draftStart}}" bindchange="dateChange">
+          <view class="mineField">开始日期<text class="accent">{{draftStart || '选择日期'}}　›</text></view>
+        </picker>
+        <button wx:if="{{draftStart}}" class="link" bindtap="clearDate">清除日期</button>
+      </view>
+      <view class="mineDetails" wx:if="{{panel==='storage'}}">
+        <view class="mineField">在本机保存<switch checked="{{remember}}" color="#df502c" aria-label="在本机保存" bindchange="rememberChange"/></view>
+        <view class="mineHelp">开启后，月子开始日期、饮食偏好和近期选定的菜会保存在这台设备。位置、天气和照片不会写入这份记录。</view>
+        <view class="mineHint">关闭并保存时，会先请你确认清除本机记录。</view>
+      </view>
+      <view class="mineDetails" wx:if="{{panel==='privacy'}}">
+        <view class="mineTopic">饮食与日期</view>
+        <view class="mineHelp">这些设置用于在本机搭配餐单。默认只在本次使用时生效，可在「本机保存」中管理。</view>
+        <view class="mineTopic">城市与天气</view>
+        <view class="mineHelp">点定位后，设备在本机匹配城市。确认城市后，天气服务 Open-Meteo 会收到城市中心坐标和网络地址，不会收到设备坐标或饮食偏好。</view>
+        <view class="mineTopic">打卡与照片</view>
+        <view class="mineHelp">仅供本次试用，不会上传。关闭或重新加载后，照片预览和打卡记录会消失。</view>
+      </view>
+      <view class="mineDetails" wx:if="{{panel==='about'}}">
+        <view class="mineHelp">初月帮你和家人一起安排月子里的每一餐。选好今天的菜，就可以把做法复制给家人。</view>
+        <view class="mineTopic">关于推荐</view>
+        <view class="mineHelp">根据天数、饮食偏好和可用的当地天气搭配菜单。菜品插画仅作示意，具体食材以清单为准。</view>
+        <view class="mineHint">试用版 · 菜谱尚未经过专业审校，特殊饮食请遵循医嘱。</view>
+      </view>
+    </view>
+    <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy'}}">
+      <button class="d-btn" bindtap="confirmMine">{{panel==='exclude'||panel==='prefer'?'保存选择 · 已选 '+pickCount+' 种':panel==='start'?'保存日期':'保存设置'}}</button>
+    </view>
+  </block>
+</view>

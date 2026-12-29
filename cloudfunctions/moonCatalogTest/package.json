@@ -1,0 +1,7 @@
+{
+  "name": "moon-catalog-test",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Isolated staging-only CloudBase function with synthetic records."
+}

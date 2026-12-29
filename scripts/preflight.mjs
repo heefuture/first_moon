@@ -1,0 +1,163 @@
+// Offline only. Run from any working directory. No CLI launch, network or credentials.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Script } from 'node:vm'
+import { createRequire } from 'node:module'
+import assert from 'node:assert/strict'
+
+process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+const require = createRequire(import.meta.url)
+const read = p => fs.readFileSync(p,'utf8')
+const json = p => JSON.parse(read(p))
+const files = root => fs.readdirSync(root,{withFileTypes:true}).flatMap(dirent=>{
+  const name=root+'/'+dirent.name
+  assert(!dirent.isSymbolicLink(),'Link in code package: '+name)
+  return dirent.isDirectory()?files(name):[name]
+})
+const report = msg => console.log('PASS  '+msg)
+const config=json('project.config.json')
+assert.equal(config.compileType,'miniprogram')
+assert.equal(config.miniprogramRoot,'miniprogram/')
+assert.equal(config.setting.urlCheck,true)
+const root='miniprogram'
+const app=json(root+'/app.json')
+const all=files(root)
+const size=p=>fs.statSync(p).size
+const kib=n=>(n/1024).toFixed(1)+' KiB'
+assert(app.pages.length>0)
+for(const file of ['app.js','app.wxss',app.sitemapLocation,...app.pages.flatMap(p=>['.wxml','.wxss','.js','.json'].map(s=>p+s))]){
+  assert(all.includes(root+'/'+file),'Missing file '+file)
+}
+for(const file of all){
+  assert(!/(\.pem$|\.key$|\.p12$|\.env|private\.config|samples\/|\.zip$|\/sources\/|node_modules\/)/i.test(file),'Unexpected package file '+file)
+  if(file.endsWith('.json'))json(file)
+  if(file.endsWith('.js'))new Script(read(file),{filename:file})
+  if(file.endsWith('.wxss')){
+    const css=read(file)
+    assert.equal(css.split('{').length,css.split('}').length,file)
+    for(const [,s] of css.matchAll(/@import\s+["']([^"']+)["']/g))
+      assert(all.includes(path.posix.join(path.posix.dirname(file),s)),s)
+  }
+  if(file.endsWith('.wxml')){
+    const src=read(file)
+    const stack=[]
+    for(const [,end,tag,attrs] of src.matchAll(/<(\/?)([\w-]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g)){
+      if(end)assert.equal(stack.pop(),tag,file)
+      else if(!attrs.endsWith('/'))stack.push(tag)
+    }
+    assert.deepEqual(stack,[],file)
+    for(const [,url] of src.matchAll(/src="(\/assets\/[^"{]+)"/g))assert(all.includes(root+url),url)
+  }
+}
+report('工程根、页面文件、JS/JSON 语法、模板标签及样式导入')
+const assets=json('design/kit/manifest.json')
+const runtime=assets.filter(r=>r.group!=='samples')
+const paths=runtime.map(r=>r.file)
+assert.deepEqual(all.filter(f=>f.startsWith(root+'/assets/')).sort(),[...paths].sort(),'Unlisted assets')
+assert.deepEqual(require('../miniprogram/assets.js'),runtime.map(r=>[r.group,r.label,r.file.slice(root.length)]))
+for(const r of assets){
+  const file=r.file
+  assert.equal(size(file),r.bytes,file)
+  const buf=fs.readFileSync(file)
+  if(r.group==='samples') assert(file.startsWith('design/kit/samples/'))
+  if(file.endsWith('.png')){
+    assert.equal(buf.toString('hex',0,8),'89504e470d0a1a0a',file)
+    assert.equal(buf.readUInt32BE(16),r.width,file)
+    assert.equal(buf.readUInt32BE(20),r.height,file)
+    assert(buf.includes(Buffer.from('tRNS'))||[4,6].includes(buf[25]),'Missing alpha '+file)
+  }else{
+    assert.equal(buf.readUInt16BE(0),0xffd8)
+    assert.equal(buf.readUInt16BE(buf.length-2),0xffd9)
+  }
+}
+for (const icon of ['today','records','mine'])for(const state of ['','-on']){
+  const name='miniprogram/assets/icons/'+icon+state+'.png'
+  assert(runtime.some(r=>r.file===name && r.width===81 && r.height===81),name)
+}
+const {catalog}=require('../miniprogram/recipes/generate')
+const {pictureKey}=require('../miniprogram/recipes/pictures')
+const art=json('design/food/manifest.json')
+const keys=art.map(item=>item.key)
+assert.deepEqual([...keys].sort(),[...new Set(catalog.map(pictureKey))].sort(),'Recipe art coverage')
+assert.deepEqual(all.filter(file=>file.startsWith(root+'/dishes/')).sort(),keys.map(k=>root+'/dishes/'+k+'.png').sort())
+for(const item of art){
+  for(const [folder,expected] of [[root+'/dishes',item.thumbnail],['design/food/images',item.bytes]]){
+    const file=folder+'/'+item.key+'.png'
+    const buf=fs.readFileSync(file)
+    assert.equal(buf.length,expected,file)
+    assert.equal(buf.toString('hex',0,8),'89504e470d0a1a0a',file)
+    assert(buf.includes(Buffer.from('tRNS'))||[4,6].includes(buf[25]),file+' alpha')
+  }
+}
+report(keys.length+' 张菜图覆盖 '+catalog.length+' 个候选，缩略图 '+kib(art.reduce((s,d)=>s+d.thumbnail,0)))
+const bytes=all.reduce((s,f)=>s+size(f),0)
+assert(bytes<=1536*1024,'Exceeded local project budget of 1.5 MiB')
+report(runtime.length+' 项素材 '+kib(paths.reduce((s,p)=>s+size(p),0))+'，含三对导航图标。源码目录共 '+kib(bytes)+'，本地预算 1536 KiB')
+const css=read('miniprogram/styles/d.wxss')
+for(const name of 'page hero sheet title heading meta accent card note row rule btn btn-alt pressed bottom mask modal chip selected grid tile tile-img'.split(' '))
+  assert(new RegExp('\\.d-'+name+'(?=[\\s,:\\[])').test(css),name)
+for(const s of ['#C44426','#FFF9F5','#43281D','env(safe-area-inset-bottom)','[disabled]'])assert(css.includes(s),s)
+report('共用 WXSS 类、状态、底部安全区和色值')
+if(app.pages.includes('pages/today/index')){
+  const mine=read(root+'/pages/today/mine.wxml')
+  const cards=read(root+'/pages/today/cards.wxml')
+  const page=read(root+'/pages/today/index.wxml')
+  const code=read(root+'/pages/today/index.js')
+  for(const [,fn] of (cards+mine+page).matchAll(/(?:bind|catch)\w+="(\w+)"/g)){
+    assert(code.includes(fn+'('),'Missing handler '+fn)
+  }
+  assert(page.includes('./cards.wxml'))
+  assert(page.includes('./mine.wxml')&&mine.includes('bindtap="mineBack"')&&mine.includes('bindtap="confirmMine"'))
+  assert(cards.includes('bindtap="swap"')&&page.includes('selectedCount')&&page.includes('bindtap="openCity"'))
+  for(const name of ['openCourse','useDish','confirmSet','undoCourse','resetSet']){
+    assert(page.includes('bindtap="'+name+'"'),'Missing meal selection control '+name)
+  }
+  assert(!/applyManual|manualTemp|inputHumidity|模拟天气/.test(page+code))
+  assert(!/assets\/food\//.test(page+cards+code))
+  assert(app.requiredPrivateInfos.includes('getFuzzyLocation') && app.permission['scope.userFuzzyLocation'])
+  assert(page.includes('heroFood')&&page.includes('switchRecipe'))
+  report('动态菜单入口、事件处理器、定位声明、菜图映射与详情切换')
+}
+if(app.pages.includes('pages/kit/index')){
+  let page
+  globalThis.Page=spec=>{page=spec}
+  try {require('../miniprogram/pages/kit/index.js')}finally{delete globalThis.Page}
+  page.setData=update=>Object.assign(page.data,update)
+  for (const [,fn] of read('miniprogram/pages/kit/index.wxml').matchAll(/bind\w+="(\w+)"/g))assert.equal(typeof page[fn],'function',fn)
+  const event=dataset=>({currentTarget:{dataset}})
+  for (const m of page.data.meals)assert(paths.includes(root+m.src),m.src)
+  for(const p of paths)page.loaded(event({path:p}))
+  page.loaded(event({path:paths[0]}))
+  assert.equal(page.data.loaded,runtime.length)
+  page.openMenu()
+  page.choose(event({index:2}))
+  page.closeMenu()
+  assert.equal(page.data.meal.id,'beef')
+  page.openMenu()
+  page.choose(event({index:3}))
+  page.confirm()
+  assert.equal(page.data.meal.id,'zucchini')
+  page.reset()
+  assert.equal(page.data.meal.id,'beef')
+  report('预览页事件绑定、加载计数去重、换餐取消/确认/恢复（模拟 Page）')
+}
+if(process.argv.includes('--deploy')){
+  const blockers=[]
+  const env=process.env
+  const roots=[env.ProgramFiles,env['ProgramFiles(x86)'],env.LOCALAPPDATA && path.join(env.LOCALAPPDATA,'Programs'),'D:/Program Files'].filter(Boolean)
+  const cli=[env.WX_DEVTOOLS_CLI,...roots.flatMap(r=>['微信web开发者工具','微信开发者工具','Tencent/微信开发者工具','Tencent/微信web开发者工具'].map(d=>path.join(r,d,'cli.bat')))].find(p=>p&&fs.existsSync(p)&&fs.statSync(p).isFile())
+  if(!cli)blockers.push('常见路径没有 cli.bat。可用 WX_DEVTOOLS_CLI 指定微信开发者工具 CLI 的实际路径')
+  else report('开发者工具 CLI 文件存在（未启动、未验证登录）')
+  if(!/^wx[a-fA-F0-9]{16}$/.test(config.appid??''))blockers.push('当前没有正式 AppID，仅能按本地样例处理')
+  if(app.pages.includes('pages/kit/index'))blockers.push('工程仍含离线预览页，需替换为业务页面并移除示例入口')
+  if(app.pages.includes('pages/today/index')){
+    if(require('../miniprogram/recipes/publication.js').trial)blockers.push('动态菜谱为试用组合，尚无审校发布名单')
+    if(env.WX_WEATHER_READY!=='1')blockers.push('需核验天气使用授权、合法域名、位置权限与隐私说明，并做真机验证')
+  }
+  if(!env.WX_CLOUD_ENV)blockers.push('未提供 WX_CLOUD_ENV，未验证环境与 AppID 绑定')
+  if(!config.cloudfunctionRoot||!fs.existsSync(config.cloudfunctionRoot))blockers.push('未配置云函数目录，业务云端未交付')
+  blockers.forEach(s=>console.error('待办  '+s))
+  if(blockers.length)process.exitCode=2
+  console.log('仅检查文件与配置形态，无法确认平台权限、真实包体、云端和审核状态。未上传。')
+}
