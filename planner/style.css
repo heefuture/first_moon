@@ -1,0 +1,70 @@
+
+:root{--text:#363e35;--light:#77796d;--orange:#ac5835;--line:#e9e4d9;--green:#346653;--paper:#fffef9;--pale:#edf4eb}
+*{box-sizing:border-box}body{background:#f8f5ed;color:var(--text);font:14px/1.65 "Microsoft YaHei","PingFang SC",sans-serif;margin:0}
+.wrap{max-width:1180px;margin:auto;width:92%}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+.bar,.brand,.headline,.introline,.metrics,.opts,.meal h2,.panelhead,.option,.score{display:flex;align-items:center;gap:14px}
+.bar,.headline,.introline,.score{justify-content:space-between}
+header .bar{height:70px}
+.brand{color:#814b33;font:bold 25px "SimSun",serif;letter-spacing:2px;gap:9px}
+.brand svg{width:42px}.cap{flex:1;margin-left:5px;border-left:1px solid #e2d9c9;padding-left:19px;color:var(--light);font-size:13px}
+h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:1px}h2{font-size:20px}h3{font-size:15px;margin:20px 0 10px}p,small,footer{color:var(--light)}p{margin:4px 0 0}a{color:var(--green);text-decoration:none;font-weight:600}
+button,select,input{font:inherit;color:inherit}button,select,summary{cursor:pointer}button{background:none;border:none;padding:0}button:hover,a:hover{color:var(--orange)}
+.headline{margin:26px 0 18px}
+.headline button,.solid,nav button{white-space:nowrap;padding:9px 17px;border-radius:11px;border:1px solid #e2dccc;background:var(--paper)}
+.solid,nav [aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.solid:hover,nav [aria-pressed=true]:hover{color:white;background:#254f40}
+nav{display:flex;gap:9px;overflow:auto;padding:2px 0 9px}
+nav button{flex:1;padding:9px 12px;border-radius:99px}
+#intro,#bench,dialog{border-radius:20px;border:1px solid var(--line);padding:20px 26px}
+#intro{margin:11px 0 20px;background:linear-gradient(110deg,#fde7d4,#fff7e9 58%,#f2f3df);border-color:#efddc8}
+.meta{font-size:12px;color:#916449;letter-spacing:.4px;margin-bottom:4px}
+#intro h2{font-size:22px;color:#6b402a}#intro p{color:#775f4c;font-size:13px}.notes,.diff{padding-top:10px}
+.diff{font-size:13px;color:#775f4c}.diff button{margin-left:9px;color:var(--green);font-weight:600}
+.metrics{gap:0;text-align:center;color:#6b7265;flex-shrink:0;font-size:12px}
+.metrics div{padding:0 22px;border-left:1px solid #e5decb}.metrics div:first-child{border:0}.metrics b{display:block;font:29px Georgia;color:#496853;margin-bottom:7px}
+.meal{margin:20px 0}.meal h2{gap:9px;margin:0 0 12px}.meal h2 i{font:28px Georgia;color:#b67043}
+.meal small{font-weight:400;font-size:12px}.meal h2 small{margin-left:4px}
+.tiles,.ends{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+article{position:relative;text-align:center;border-radius:18px;border:1px solid var(--line);background:var(--paper);padding:14px 15px 11px;box-shadow:0 3px 8px #5b412604;overflow:hidden}
+article.changed{border-color:#dfb591;background:#fffaf1}
+.type{position:absolute;top:13px;left:14px;background:#f6f2e8;font-size:12px;color:#716353;padding:2px 9px;border-radius:7px}
+.dish{width:100%}.dish b,.dish small,.option small{display:block}
+.dish b{font-size:17px;margin:3px 0}.dish small,.option small{font-size:12px}
+img,.placeholder{display:block;width:100%;height:116px;object-fit:contain;margin:0 auto;filter:drop-shadow(1px 4px 4px #8b492b17)}
+.placeholder{background:#fbead6;color:var(--orange);width:110px;display:grid;place-items:center;border-radius:50%}
+.reason{font-size:12px;color:#64806d;margin-top:4px;min-height:21px}
+.changed .reason{color:var(--orange)}
+.opts{gap:0;border-top:1px solid #ede9df;margin-top:12px;padding-top:10px}
+.opts button{flex:1;font-size:13px;color:var(--green)}
+.opts button+button{border-left:1px solid #eee9de}
+.opts button:hover{color:var(--orange)}
+.ends{grid-template-columns:repeat(2,1fr)}.ends .dish img,.ends .dish .placeholder{height:84px}
+.missing{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:transparent;border:1px dashed #cdbca9;padding:24px}
+.missing b{font-size:18px;color:var(--orange)}
+#notice{font-size:13px;margin:19px 4px}
+#bench{background:var(--paper);margin-top:25px}#bench p{font-size:13px;margin:10px 0}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th,td{padding:13px 18px;border-bottom:1px solid var(--line)}
+th{color:var(--green);background:var(--pale);font-size:13px}
+.scroll{overflow:auto;margin:18px 0}summary{color:var(--green)}
+footer{margin:24px 0 40px;font-size:12px}
+dialog{width:min(475px,94%);background:var(--paper);color:inherit;max-height:88vh}
+dialog::backdrop{background:#2e372f66;backdrop-filter:blur(3px)}
+dialog .bar button{background:#f6f2e9;width:35px;height:35px;border-radius:50%;font-size:20px}
+dialog p{font-size:13px;margin:10px 0}dialog label{display:block;padding:7px 0}
+dialog input,select{border-radius:6px;padding:6px;border:1px solid #d8d6cc;accent-color:var(--green)}
+.checks{display:grid;grid-template-columns:repeat(3,1fr)}
+dialog .solid{width:100%;margin-top:14px}
+.option,.score{width:100%;border-bottom:1px solid var(--line);padding:9px 0;text-align:left}
+.option span:nth-child(2){flex:1}.option em{font-style:normal;color:var(--green)}.option img,.option .placeholder{height:65px;width:70px;margin:0}
+.panelhead img,.panelhead .placeholder{width:110px;margin:0}.score b{color:var(--orange)}
+@media(max-width:960px){.tiles,.ends{gap:10px}article{padding:12px 8px}.type{position:static}.metrics div{padding:0 14px}.dish img{height:90px}.dish b{font-size:15px}.dish{margin-top:6px}}
+@media(max-width:700px){
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.introline{display:block}.metrics{margin-top:14px}.metrics div{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 3px}.metrics b{font-size:22px;margin:0}
+ header .bar{height:59px;gap:8px}.brand{font-size:19px;gap:4px}.brand svg{width:32px}.cap{font-size:11px;margin-left:0;padding-left:9px}.bar a{font-size:12px}
+ .headline{margin-top:17px}h1{font-size:22px}.headline p{font-size:12px}.headline button{padding:8px 11px;font-size:13px}
+ #intro,#bench,dialog{padding:15px}#intro h2{font-size:18px}.meta{font-size:11px}h2{font-size:18px}
+ .meal h2 small{font-size:11px}.meal h2{gap:4px}table{font-size:12px}th,td{padding:9px}
+ .ends .dish img{height:80px}.opts button{font-size:12px}.opts{padding-top:7px;margin-top:8px}
+}
+@media(max-width:375px){.cap{display:none}.dish b{font-size:14px}.dish img{height:73px}.meal h2 small{font-size:10px}}

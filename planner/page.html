@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>初月 · 一日菜单试算</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#fce6d5"/><path d="M31 11a15 15 0 1 0 5 21A14 14 0 0 1 31 11" fill="#c06e49"/><path d="M28 29q-1-10 11-11-1 11-11 11M27 26q-7-3-5-11 7 3 5 11" fill="#648477"/></svg>初月</div>
+<div class="cap">50 份试做稿 · 离线模拟</div>
+<a href="#bench">42 天对照 ↓</a>
+</div></header>
+<main class="wrap">
+<div class="headline"><div><h1>今天，换个搭配</h1><p>选一个家庭场景，点菜名查看依据，或单独换一道。</p></div><button id="custom">调整条件</button></div>
+<nav id="scenes" aria-label="模拟场景"></nav>
+<section id="intro" aria-live="polite"></section>
+<div id="menu"></div>
+<div id="notice"></div>
+<section id="bench"><h2>42 天里，重复得多吗？</h2><p>固定同一批菜谱，从 2026 年 1 月 1 日起，每组模拟 84 顿午晚餐。数据独立于上方的单日调整。</p><div id="table"></div></section>
+<footer>仅验证组合规则。菜谱、估时、过敏原及营养值尚未完成专业复核，请勿用于治疗膳食或严格过敏管理。</footer>
+</main>
+<dialog id="popup"><div class="bar"><h2 id="heading"></h2><button data-close aria-label="关闭">×</button></div><div id="body"></div></dialog>
+<script>/*SCRIPT*/</script>
+</body></html>

@@ -4,16 +4,20 @@
 
 ## 本地验证
 
+查看 [P3 动态配餐与九个场景](docs/16-动态配餐.md)。运行下方命令后打开 `design/demo/scenarios.html`，可以切换场景、查看每道菜的得分依据和单独换菜。无本地图稿时以类别占位。
+
 使用 Node.js 24，以下命令无需安装依赖。下发测试会临时监听本机回环地址。
 
 ```sh
-node --test scripts/recipes.test.cjs scripts/staging.test.cjs
+node --test scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
+node scripts/scenarios.cjs
 node scripts/staging.cjs local
 ```
 
 ## 源码范围
 
 - `miniprogram/` 包含微信端界面和现有试用版规则。
+- `planner/` 包含独立配餐引擎、受控场景和 42 天对照，尚未接入线上下发。
 - `workshop/` 包含内部录入与审校工具的源码。
 - `staging/` 和 `cloudfunctions/moonCatalogTest/` 使用独立模拟数据验证只读下发。
 
