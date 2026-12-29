@@ -21,6 +21,7 @@
 !/docs/18-家庭配餐对照.md
 !/docs/19-微信端联调.md
 !/docs/20-云端菜谱.md
+!/docs/21-菜谱运营后台.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

@@ -68,6 +68,9 @@ function history(){
         remember(byArt,m.art,m.imageVersion)
       }
     },
+    maxima(id,art){
+      return {revision:revisions.get(id)||0,image:byRecipe.get(id)||0,art:byArt.get(art)||0}
+    },
     checkUpdate(before,after){
       const current=new Map(before.map(m=>[m.id,m]))
       const images=new Map(before.map(m=>[m.art,m.imageVersion]))
@@ -113,8 +116,20 @@ function transition(book,action,arg,items){
   return result
 }
 
+// Optional operator notes are local archive metadata, never fields in the
+// public snapshot. Leave the body and hash of older CLI releases untouched.
+function validateAudit(a,action,snapshot){
+  const text=(s,n)=>typeof s==='string'&&s.trim().length>0&&s.length<=n
+  check(a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length===5&&
+    text(a.actor,300)&&text(a.note,2000)&&text(a.at,64)&&Number.isFinite(Date.parse(a.at))&&
+    (action==='update'
+      ?Number.isSafeInteger(a.recipeVersion)&&a.recipeVersion>0&&snapshot.items.some(m=>m.id===a.recipeId)
+      :a.recipeId===''&&a.recipeVersion===0),'INVALID_AUDIT')
+  return {actor:a.actor,note:a.note,at:a.at,recipeId:a.recipeId,recipeVersion:a.recipeVersion}
+}
+
 function open(dir){
-  const book={snapshots:[],history:history(),last:null}
+  const book={snapshots:[],entries:[],history:history(),last:null}
   if(!directory(dir))return book
   const files=fs.readdirSync(dir).filter(name=>!/^\.pending-[0-9a-f-]{36}$/.test(name))
   const names=new Set(files)
@@ -123,6 +138,7 @@ function open(dir){
     const record=read(path.join(dir,filename(n)))
     const {action,arg,previous,snapshot,hash}=record
     const body={action,arg,previous,snapshot}
+    if(Object.hasOwn(record,'audit'))body.audit=validateAudit(record.audit,action,snapshot)
     check(equal(record,{...body,hash})&&previous===book.last&&hash===checksum(body),'ARCHIVE_DAMAGED')
     check(snapshot&&snapshot.generation===n&&snapshot.releaseId==='menu-r'+n,'INVALID_GENERATION')
     // Replaying each transition also checks blocked IDs, paused state and the
@@ -131,6 +147,7 @@ function open(dir){
     check(equal(expected,snapshot),'INVALID_HISTORY')
     book.history.add(snapshot.items)
     book.snapshots.push(snapshot)
+    book.entries.push(record)
     book.last=hash
   }
   return book
@@ -140,6 +157,31 @@ function latest(dir=DIR){
   const result=open(path.resolve(dir)).snapshots.at(-1)
   check(result,'NOT_INITIALIZED')
   return result
+}
+
+function entries(dir){
+  return open(path.resolve(dir)).entries
+}
+
+function save(dir,book,{action,arg=null,items,audit},preview=false){
+  const snapshot=transition(book,action,arg,items)
+  const body={action,arg,previous:book.last,snapshot}
+  if(audit!==undefined)body.audit=validateAudit(audit,action,snapshot)
+  if(!preview){
+    directory(dir,true)
+    append(path.join(dir,filename(snapshot.generation)),{...body,hash:checksum(body)})
+  }
+  return snapshot
+}
+
+// Compute against one verified generation. The same checks and exclusive
+// append apply to the CLI and to a local workbench commit.
+function change(dir,expect,prepare,preview=false){
+  dir=path.resolve(dir)
+  const book=open(dir)
+  const current=book.snapshots.at(-1)
+  check(current&&current.generation===expect,'STALE_GENERATION')
+  return save(dir,book,prepare(structuredClone(current),book.history.maxima),preview)
 }
 
 function run(args,dir=DIR){
@@ -167,11 +209,7 @@ function run(args,dir=DIR){
   }
   const arg=action==='rollback'?generation(params[0]):action==='remove'?params[0]:null
   const items=action==='update'?read(path.resolve(params[0])):catalog
-  const snapshot=transition(book,action,arg,items)
-  const body={action,arg,previous:book.last,snapshot}
-  directory(dir,true)
-  append(path.join(dir,filename(snapshot.generation)),{...body,hash:checksum(body)})
-  return snapshot
+  return save(dir,book,{action,arg,items})
 }
 
 if(require.main===module){
@@ -182,4 +220,4 @@ if(require.main===module){
     if(process.argv[2]==='export')console.log('已导出 '+process.argv[3])
   }catch(e){console.error(e.message);process.exitCode=1}
 }
-module.exports={DIR,latest,run}
+module.exports={DIR,latest,run,entries,change}
