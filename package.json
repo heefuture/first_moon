@@ -1,6 +1,6 @@
 {
   "name": "first-moon-operations",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -11,7 +11,12 @@
     "db:stop": "node scripts/pg-dev.cjs stop",
     "db:migrate": "node scripts/pg-migrate.cjs",
     "start": "node scripts/operations.cjs",
-    "test": "node --test scripts/*.test.cjs"
+    "sync:status": "node scripts/deploy.cjs status",
+    "sync:plan": "node scripts/deploy.cjs plan",
+    "sync:demo": "node scripts/deploy.cjs demo",
+    "sync:verify": "node scripts/deploy.cjs verify",
+    "cloud:plan": "node scripts/cloudbase-deploy.cjs plan",
+    "test": "node --test --test-concurrency=5 scripts/*.test.cjs"
   },
   "dependencies": {
     "pg": "8.23.1",

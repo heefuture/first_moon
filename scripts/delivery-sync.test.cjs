@@ -1,0 +1,127 @@
+'use strict'
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const os=require('node:os')
+const {testPool}=require('./pg-test.cjs')
+const {createDesk}=require('./ops-service.cjs')
+const {parse}=require('./deploy.cjs')
+const operator={actor:'隔离验收',note:'验证演练同步'}
+
+async function setup(t){
+  const pool=await testPool(t)
+  const tmp=fs.realpathSync(os.tmpdir())
+  const base=fs.mkdtempSync(path.join(tmp,'moon-sync-'))
+  t.after(()=>{
+    assert(path.dirname(base)===tmp&&path.basename(base).startsWith('moon-sync-'))
+    fs.rmSync(base,{recursive:true,force:true})
+  })
+  const open=(lab=true)=>createDesk({pool,base,lab})
+  return {base,pool,open,desk:await open()}
+}
+
+test('本地同步命令不接受真实目标、连接串或缺失的当前代次',()=>{
+  assert.deepEqual(parse(['sync','--expect','3','--lab']),{action:'sync',lab:true,expect:3})
+  for(const args of [['plan','--target','cloud'],['sync'],['sync','--expect','0'],['sync','--expect','4','--lab','--lab'],['demo','--lab'],['publish']]){
+    assert.throws(()=>parse(args))
+  }
+})
+
+test('旧 PG 结构升级时为当前版本补同步任务，重复打开不覆盖，演练和工作区分开',async t=>{
+  const pool=await testPool(t)
+  await pool.query(fs.readFileSync(path.resolve(__dirname,'../database/001-operations.sql'),'utf8'))
+  const {replay,prepareEntry}=require('./versions.cjs')
+  const entry=prepareEntry(replay([]),{action:'init',items:require('../planner/season').catalog})
+  await pool.query("INSERT INTO moon_ops.workspaces(space,origin,initial_count,initial_generation) VALUES('work','seed',1,1)")
+  await pool.query("INSERT INTO moon_ops.releases(space,generation,entry) VALUES('work',1,$1)",[JSON.stringify(entry)])
+  const {rows}=await pool.query("SELECT count(*)::int AS n FROM moon_ops.releases")
+  assert.equal(rows[0].n,1)
+  const tmp=fs.realpathSync(os.tmpdir())
+  const base=fs.mkdtempSync(path.join(tmp,'moon-upgrade-'))
+  try{
+    const lab=await createDesk({pool,base,lab:true})
+    assert.equal((await lab.delivery.status()).status,'pending')
+    await createDesk({pool,base,lab:true})
+    const result=await pool.query('SELECT space,generation,status FROM moon_ops.delivery_jobs ORDER BY space')
+    assert.deepEqual(result.rows,['lab','work'].map(space=>({space,generation:1,status:'pending'})))
+    assert.equal((await pool.query("SELECT version FROM moon_ops.schema_version")).rows[0].version,2)
+  }finally{
+    assert(path.dirname(base)===tmp&&path.basename(base).startsWith('moon-upgrade-'))
+    fs.rmSync(base,{recursive:true,force:true})
+  }
+})
+
+test('模拟切换前中断，失败持久化，重复同步和并发重试复用先前上传，撤回和暂停期间保护旧目录',async t=>{
+  const {desk,open,pool}=await setup(t)
+  const work=await open(false)
+  const remote=desk.delivery
+  const head=()=>remote.catalog({op:'head',clientSchema:3})
+  const plan=await remote.plan()
+  assert.equal(plan.total,150)
+  assert.equal((await remote.status()).attempts,0)
+  assert((await head()).error)
+  const synced=await remote.sync({expect:1})
+  assert.equal(synced.digest,plan.digest)
+  assert.equal(synced.status,'synced')
+  assert.equal((await head()).total,150)
+  const item=(await desk.forBuild()).items[0]
+  assert(await remote.image(item.art,item.imageVersion))
+  assert.equal(await work.delivery.image(item.art,item.imageVersion),null)
+  assert.equal((await work.delivery.status()).target,0)
+  await assert.rejects(work.release({action:'pause',expect:1,...operator,simulateFailure:true},true),/演练区/)
+  assert.equal((await work.state()).generation,1)
+  const failed=await desk.release({action:'remove',expect:1,id:item.id,...operator,simulateFailure:true},true)
+  assert.equal(failed.generation,2)
+  assert.equal(failed.sync.status,'failed')
+  assert.equal(failed.sync.held,true)
+  assert.equal(failed.sync.target,1)
+  assert((await head()).error)
+  assert.equal(await remote.image(item.art,item.imageVersion),null)
+  const other=await open()
+  assert.deepEqual((await other.state()).sync,failed.sync)
+  await assert.rejects(remote.sync({expect:1}),/刷新/)
+  const retries=await Promise.all([remote.sync({expect:2}),other.delivery.sync({expect:2})])
+  assert(retries.every(s=>s.status==='synced'&&s.target===2))
+  assert.equal((await remote.verify()).attempts,3)
+  assert.equal((await head()).total,149)
+  assert.equal((await pool.query("SELECT receipt->>'uploaded' AS n FROM moon_ops.delivery_jobs WHERE space='lab' AND generation=2")).rows[0].n,'0')
+  assert.equal((await pool.query("SELECT to_regclass('public.moon_catalog_test_v3') AS tbl")).rows[0].tbl,null)
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM moon_ops.releases WHERE space='lab'")).rows[0].n,2)
+  const paused=await desk.release({action:'pause',expect:2,...operator},true)
+  assert.equal(paused.sync.target,3)
+  assert.equal(paused.sync.images,0)
+  assert.equal((await head()).state,'paused')
+  const back=await desk.release({action:'rollback',target:1,expect:3,...operator},true)
+  assert.equal(back.sync.active,false)
+  assert.equal(back.sync.target,4)
+  const resumed=await desk.release({action:'resume',expect:4,...operator},true)
+  assert.equal(resumed.sync.total,149)
+  assert.deepEqual((await head()).blocked,[item.id])
+})
+
+test('对端校验异常回滚切换，图片损坏拒绝同名覆盖，任务只存脱敏故障原因',async t=>{
+  const {base,desk,pool}=await setup(t)
+  const remote=desk.delivery
+  await remote.sync({expect:1})
+  await pool.query("CREATE FUNCTION moon_sim_lab.test_tamper() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.snapshot=jsonb_set(NEW.snapshot,'{releaseId}',to_jsonb('menu-r99'::text)); RETURN NEW; END; $$; CREATE TRIGGER invalid_version BEFORE UPDATE ON moon_sim_lab.moon_catalog_test_v3 FOR EACH ROW EXECUTE FUNCTION moon_sim_lab.test_tamper()")
+  const paused=await desk.release({action:'pause',expect:1,...operator},true)
+  assert.equal(paused.sync.status,'failed')
+  assert.equal(paused.sync.target,1)
+  assert.equal(paused.sync.held,true)
+  assert.equal((await pool.query("SELECT snapshot->>'generation' AS n FROM moon_sim_lab.moon_catalog_test_v3")).rows[0].n,'1')
+  await pool.query('DROP TRIGGER invalid_version ON moon_sim_lab.moon_catalog_test_v3')
+  assert.equal((await remote.sync({expect:2})).status,'synced')
+  const item=(await desk.forBuild()).items[0]
+  const file=path.join(base,'lab','sim-bucket','moon-test',item.art,'v1.png')
+  const bytes=fs.readFileSync(file)
+  fs.writeFileSync(file,'damaged')
+  const result=await desk.release({action:'resume',expect:2,...operator},true)
+  assert.equal(result.sync.status,'failed')
+  assert.equal(result.sync.target,2)
+  assert(!result.sync.error.includes(base))
+  assert.equal(fs.readFileSync(file,'utf8'),'damaged')
+  fs.writeFileSync(file,bytes)
+  assert.equal((await remote.sync({expect:3})).status,'synced')
+  assert.equal((await remote.verify()).total,150)
+})

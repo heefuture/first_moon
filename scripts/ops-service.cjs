@@ -3,6 +3,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
 const {openStore}=require('./pg-store.cjs')
+const {createDelivery,reasons}=require('./delivery-sync.cjs')
 const C=require('../workshop/core')
 const {seed,inspect,toItem}=require('./ops-record.cjs')
 const {createArt}=require('./ops-art.cjs')
@@ -95,18 +96,32 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
   // A working draft may be newer than the revision currently visible on a device.
   function signedRows(l,snapshot,timeline){
     const items=new Map(snapshot.items.map(m=>[m.id,m]))
-    const signed=new Map(),expired=[]
+    const signed=new Map(),expired=[],dates=[]
     for(const {audit,revision} of timeline){
       const key=audit?.recipeId
       if(!key||snapshot.blocked.includes(key)||!items.has(key)||items.get(key).revision!==revision)continue
       const r=l.records.find(v=>v.recipeId===key)
       const proof=r&&r.history.concat(r).find(v=>v.recipeVersion===audit.recipeVersion)
       if(!proof||C.stage(proof,l.today)!=='已审')expired.push(items.get(key).title)
+      if(proof){
+        dates.push(proof.events.find(e=>e.action==='营养复核')?.recheckBy)
+        if(proof.licenseUntil!=='permanent')dates.push(proof.licenseUntil)
+      }
       signed.set(key,audit.recipeVersion)
     }
-    return {signed,expired,visible:items}
+    return {signed,expired,visible:items,reviewBy:dates.filter(Boolean).sort()[0]||null}
   }
-  function state(l,{versions}){
+  function review(l,versions){
+    const live=versions.latest()
+    if(live.state==='paused')return null
+    const {expired,reviewBy}=signedRows(l,live,versions.list())
+    check(!expired.length,'停止打包，请在运营台处理已过期或缺少审校记录的菜谱')
+    return reviewBy
+  }
+  const delivery=createDelivery({lab,dir:path.join(dir,'sim-bucket'),run,read:store.read,review,
+    today:()=>date(clock()),readImage:(key,v)=>art.published(key,v,publicImages),
+    allowPlaceholder:!fs.existsSync(path.join(root,'miniprogram/plates'))})
+  async function state(l,{versions,db}){
     const live=versions.latest(),timeline=versions.list()
     const {signed,expired,visible}=signedRows(l,live,timeline)
     const rows=l.records.map(r=>{
@@ -126,7 +141,7 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
         minutes:r.prepMinutes!=null&&r.cookMinutes!=null?r.prepMinutes+r.cookMinutes:r.declaredMinutes,
         ingredients:r.ingredients.map(i=>i.name),editor:r.editor,method:r.method,checks:r.events.filter(e=>e.action.endsWith('复核')).length}
     })
-    return {lab,storage:'PostgreSQL',rows,timeline,expired,today:l.today,active:live.state==='active',generation:live.generation,channel:live.channel,
+    return {lab,storage:'PostgreSQL',sync:await delivery.describe(db),rows,timeline,expired,today:l.today,active:live.state==='active',generation:live.generation,channel:live.channel,
       blocked:live.blocked,foodTable:l.seed.foodTable.map(({name,foodId,foodVersion,unit})=>({name,foodId,foodVersion,unit})),
       art:l.seed.art.map(({key,label})=>({key,label}))}
   }
@@ -167,8 +182,9 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
       return {id:r.recipeId,rev:input.rev+1,cleared}
     })
   }
-  function release(input,commit=false){
-    return run(commit,true,(l,{versions})=>{
+  async function release(input,commit=false){
+    check(input.simulateFailure===undefined||input.simulateFailure===false||lab&&input.simulateFailure===true,'只可在演练区模拟故障')
+    const result=await run(commit,true,(l,{versions})=>{
       const {action,expect}=input
       const latest=versions.latest()
       check(Number.isSafeInteger(expect)&&latest.generation===expect,'目录已更新，请刷新并重新核对')
@@ -206,9 +222,18 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
       const result=versions.commit(action,options)
       return {releaseId:result.releaseId,generation:result.generation}
     })
+    if(!commit)return result
+    // Commit the source and its job before attempting any deployment. Never
+    // ask an operator to re-publish an already committed recipe on a failure.
+    try{
+      result.sync=await delivery.sync({expect:result.generation,simulateFailure:input.simulateFailure})
+    }catch{
+      result.sync={simulated:true,source:result.generation,status:'failed',error:reasons.unavailable}
+    }
+    return result
   }
   return {
-    migration:store.migration,change,release,art,
+    migration:store.migration,change,release,art,delivery,
     state(){return run(false,true,state)},
     detail(key){return run(false,false,l=>details(find(l,key),l))},
     exchange(){return run(false,false,l=>C.exchange(l.records))},
@@ -216,8 +241,7 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
     forBuild(){
       return run(false,true,(l,{versions})=>{
         const snapshot=versions.latest()
-        const {expired}=signedRows(l,snapshot,versions.list())
-        check(snapshot.state==='paused'||!expired.length,'停止打包，请在运营台处理已过期或缺少审校记录的菜谱')
+        review(l,versions)
         return snapshot
       })
     },

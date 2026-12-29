@@ -15,7 +15,7 @@ const files=new Map([
   ['/style.css',['style.css','text/css']],
   ['/app.js',['app.js','text/javascript']]
 ])
-const endpoints=['/api/edit','/api/preview','/api/commit','/api/upload','/api/catalog']
+const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog']
 const images=['image/png','image/jpeg','image/webp','application/octet-stream']
 const placeholder='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'+
   '<rect width="120" height="120" rx="24" fill="#fff1e6"/><circle cx="60" cy="60" r="43" fill="#fffaf5"/>'+
@@ -41,9 +41,23 @@ function localCatalog(){
     }
   }
 }
-function today(lab){
-  const mock='module.exports=('+localCatalog.toString()+')()'
-  const link='<a class="deskBack" href="/'+(lab?'?lab=1':'')+'">← 返回'+(lab?'演练区':'运营后台')+' · 本机预览</a>'
+function mockCloud(){
+  const local=localCatalog()
+  return {
+    init(){},
+    async callFunction({name,data}){
+      if(name!=='moonCatalog')throw Error('INVALID_FUNCTION')
+      return {result:await local.transport(data)}
+    },
+    async downloadFile({fileID}){
+      if(!fileID.startsWith('cloud://moon-sim.bucket/moon-test/'))throw Error('INVALID_OBJECT')
+      return {tempFilePath:await local.download(fileID.replace('cloud://moon-sim.bucket/','cloud://local/'))}
+    }
+  }
+}
+function today(lab,sim){
+  const mock=sim?"module.exports={mode:'database',env:'moon-sim',bucket:'bucket'}":'module.exports=('+localCatalog.toString()+')()'
+  const link='<a class="deskBack" href="/'+(lab?'?lab=1':'')+'">← 返回'+(lab?'演练区':'运营后台')+(sim?' · 模拟端下发':' · 本机预览')+'</a>'
   const style='.deskBack{display:block;color:#91462d;text-align:center;background:#fff3e9;padding:7px 12px;font:14px/1.5 sans-serif;text-decoration:none}'+
     '@media(min-width:820px){.deskBack{position:fixed;left:20px;top:20px;border-radius:24px}}'
   return render({optionalArt:true,mock})
@@ -54,6 +68,7 @@ function today(lab){
       'wx.setStorageSync=(k,v)=>memory.set(k,JSON.parse(JSON.stringify(v)))',
       'wx.removeStorageSync=k=>memory.delete(k)',
       'wx.request=wx.getFuzzyLocation=o=>o.fail({})',
+      sim?localCatalog.toString()+'\nwx.cloud=('+mockCloud.toString()+')()':'',
       'controller.onLoad()'
     ].join('\n'))
 }
@@ -135,6 +150,8 @@ async function listen({port=38635,base,pool}={}){
       const params=new URLSearchParams(sep<0?'':req.url.slice(sep+1))
       if(params.getAll('lab').length>1||!['0','1',null].includes(params.get('lab')))reject(400,'工作区参数无效')
       const lab=params.get('lab')==='1'
+      if(params.getAll('target').length>1||params.has('target')&&params.get('target')!=='sim')reject(400,'仅支持本地模拟')
+      const sim=params.get('target')==='sim'
       async function desk(){
         if(!desks.has(lab))desks.set(lab,createDesk({base,lab,pool}))
         const pending=desks.get(lab)
@@ -149,11 +166,16 @@ async function listen({port=38635,base,pool}={}){
           const [file,type]=files.get(route)
           return send(res,type+'; charset=utf-8',fs.readFileSync(path.join(root,'workshop','ops',file)))
         }
-        if(route==='/today')return send(res,'text/html; charset=utf-8',today(lab))
+        if(route==='/today')return send(res,'text/html; charset=utf-8',today(lab,sim))
         const asset=/^\/(spot|art)\/([a-z0-9][a-z0-9-]{0,63})$/.exec(route)
         if(asset){
           const key=asset[2]
           if(asset[1]==='art'){
+            if(sim){
+              const data=await (await desk()).delivery.image(key,Number(params.get('v')))
+              if(!data)reject(404,'模拟端不存在此版本图')
+              return image(res,data)
+            }
             if(params.has('v'))return image(res,(await desk()).published(key,Number(params.get('v'))))
             return image(res,(await desk()).art.get(key,params.get('sm')==='1'))
           }
@@ -174,9 +196,14 @@ async function listen({port=38635,base,pool}={}){
       const input=await body(req,route==='/api/upload')
       if(route==='/api/upload')return json(res,await (await desk()).art.put(input))
       if(route==='/api/catalog'){
-        const result=await (await desk()).catalog(input)
+        const source=await desk()
+        const result=await (sim?source.delivery:source).catalog(input)
         if(result.error)reject(result.error==='STALE_RELEASE'?409:400,result.error)
         return json(res,result)
+      }
+      if(route==='/api/sync'){
+        if(Object.keys(input).some(k=>!['expect','simulateFailure'].includes(k)))reject(400,'同步参数无效')
+        return json(res,await (await desk()).delivery.sync(input))
       }
       if(route==='/api/edit')return json(res,await (await desk()).change(input.action,input))
       return json(res,await (await desk()).release(input,route==='/api/commit'))

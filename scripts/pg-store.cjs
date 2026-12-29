@@ -40,7 +40,10 @@ async function install(db){
     await db.query(sql)
   }
   const version=await db.query('SELECT version FROM moon_ops.schema_version')
-  check(version.rowCount===1&&version.rows[0].version===1,'运营库结构版本不匹配，未写入数据')
+  check(version.rowCount===1&&[1,2].includes(version.rows[0].version),'运营库结构版本不匹配，未写入数据')
+  if(version.rows[0].version===1){
+    await db.query(fs.readFileSync(path.resolve(__dirname,'../database/002-delivery.sql'),'utf8'))
+  }
 }
 
 // P3.5 is read only, once. The PostgreSQL initialization marker is committed
@@ -136,8 +139,8 @@ async function openStore(options){
       const result=await db.query('SELECT id,rev,body FROM moon_ops.recipes WHERE space=$1 ORDER BY changed_at DESC NULLS LAST,sequence_id DESC',[space])
       const journalState=withHistory?forRecords(await journal(db,space)):null
       const changes=[],updates=[]
-      const value=fn({
-        rows:result.rows,versions:journalState?.versions,
+      const value=await fn({
+        db,rows:result.rows,versions:journalState?.versions,
         insert(body,changed){changes.push({id:body.recipeId,rev:1,body,changed})},
         update(body,rev,changed){updates.push({body,rev,changed})}
       })
@@ -152,6 +155,6 @@ async function openStore(options){
       return value
     })
   }
-  return {migration,run,close}
+  return {migration,run,close,read:fn=>transaction(pool,false,fn)}
 }
 module.exports={openStore}

@@ -26,6 +26,8 @@
 !/docs/20-云端菜谱.md
 !/docs/21-菜谱运营后台.md
 !/docs/22-PostgreSQL.md
+!/docs/23-发布同步.md
+!/docs/23-CloudBase命令.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

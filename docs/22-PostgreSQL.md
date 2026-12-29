@@ -20,7 +20,7 @@ npm start
 
 ## 迁移与存储
 
-迁移前先停旧版后台，保留原目录。迁移命令和后台首次打开工作区使用相同逻辑。安装脚本位于 [001-operations.sql](../database/001-operations.sql)，由 Node 在事务中调用。只将运营库建在非公开的 `moon_ops` schema 下。
+迁移前先停旧版后台，保留原目录。迁移命令和后台首次打开工作区使用相同逻辑。安装脚本位于 [001-operations.sql](../database/001-operations.sql)，由 Node 在事务中调用。运营数据位于非公开的 `moon_ops` schema 下。[002-delivery.sql](../database/002-delivery.sql) 将结构升级到 2，补齐当前代次的同步任务，并为工作区和演练区建立不同的模拟目录。
 
 | 对象 | 数据和约束 |
 | --- | --- |
@@ -56,7 +56,7 @@ npm start
 5. 部署导出目录内的事件云函数 `cloudfunctions/moonCatalog`，安装其固定依赖。云函数使用 `@cloudbase/node-sdk` 的 `rdb()`，无需客户端数据库口令或文档型数据库插件。V1 使用运行角色临时凭据，V2 在云函数控制台的「API Key 设置」中绑定本环境的服务端 Key。由平台注入，禁止写入仓库、提交聊天或传给小程序。[V1 环境授权](https://docs.cloudbase.net/cloud-function/resource-integration/cloudbase) · [V2 环境变量](https://docs.cloudbase.net/cloud-function/v2/env-vars)
 6. 生成的 SQL 启用行级安全，撤回公开和普通用户表权限，给已存在的 `service_role` 授予该表 SELECT。服务端 Key 可绕过行级安全，需另外检查网关 OPA、云函数调用权限和实际运行身份，确认普通用户无法直读或修改表。测试账号检查首拉、缓存、图片、撤回、暂停、权限异常及恢复。[权限模型](https://docs.cloudbase.net/authentication-v3/permission) · [PG 授权](https://docs.cloudbase.net/database/postgresql/authorization-model)
 
-当前发布按钮只更新开发库。已导出或已部署的云端快照不会随本地审核到期自动变化，需另行发布撤回或暂停版本。真实环境的运行身份、权限、存储和真机表现仍待验证。
+当前发布按钮更新开发库后自动同步到[本机模拟端](23-发布同步.md)。真实测试环境使用[独立部署命令](23-CloudBase命令.md)。已导出或已部署的云端快照不会随本地审核到期自动变化，需另行发布撤回或暂停版本。真实环境的运行身份、权限、存储和真机表现仍待验证。
 
 ## 验收
 
@@ -66,4 +66,4 @@ npm start
 node --test scripts/pg-*.test.cjs scripts/ops-*.test.cjs scripts/operations.test.cjs scripts/cloud-project.test.cjs scripts/release.test.cjs scripts/delivery.test.cjs scripts/versions.test.cjs
 ```
 
-完整开发目录可执行 `npm test`。可选的 `node scripts/ops-browser.cjs` 还需本机 Chrome 与可加载的 Playwright，使用临时数据库，截图写入 `output/P3.6/`。
+完整开发目录可执行 `npm test`。可选的 `node scripts/ops-browser.cjs` 还需本机 Chrome 与可加载的 Playwright，使用临时数据库，截图写入 `output/P3.7/`。

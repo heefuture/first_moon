@@ -27,7 +27,8 @@ const badge=phase=>`<span class="pill ${({已发布:'green',已审:'blue',待复
 const empty=(title,sub='')=>`<div class="empty"><img src="/spot/branch" alt=""><h3>${title}</h3>${sub}</div>`
 const titles={list:'菜谱库',review:'审校队列',versions:'版本记录',gallery:'图片库'}
 const operations={publish:'发布菜谱',remove:'撤回菜谱',rollback:'回滚版本',pause:'暂停下发',resume:'恢复下发'}
-let db,view='list',page=1,filter='',category='',query='',detail,tab,dirty=false,pending=false,popAction,timeout
+let db,view=location.hash==='#versions'?'versions':'list',page=1,filter='',category='',query='',detail,tab,dirty=false,pending=false,popAction,timeout
+let simulateFailure=false
 const modal=$('#modal')
 const rec=()=>detail.record
 const row=()=>db.rows.find(r=>r.id===rec().recipeId)
@@ -131,10 +132,69 @@ function table(){
       <strong>${page}</strong> / ${last} ${btn('','next','','fold','aria-label="下一页" '+(page===last?'disabled':''))}</div>`:
     empty(view==='review'?'暂无待审菜谱':'未找到菜谱',view==='review'?'提交的草稿会进入这里。':'请调整搜索条件。')
 }
+function failureSwitch(id){
+  return lab?`<label class="failure-switch"><input id="${id}" type="checkbox" data-fault ${simulateFailure?'checked':''}>模拟同步失败 <span>仅下一次</span></label>`:''
+}
+function consumeFailure(){
+  if(!lab||!simulateFailure)return {}
+  simulateFailure=false
+  document.querySelectorAll('[data-fault]').forEach(el=>{el.checked=false})
+  return {simulateFailure:true}
+}
+function syncCard(){
+  const s=db.sync
+  if(!s?.simulated)return '<div class="notice">未获得本机同步状态，请刷新版本记录。</div>'
+  const failed=s.status==='failed',busy=s.status==='syncing',done=s.status==='synced'
+  const expired=db.active&&db.expired.length>0
+  const held=s.held||expired
+  const label=failed?'同步失败':busy?'同步中':held?'保护暂停':done?'已同步':'待同步'
+  const action=busy?'同步中…':failed?'重试同步':done?'重新核验':s.target?'同步当前版本':'首次同步'
+  const preview=s.target&&!held?`<a href="${url('/today?target=sim')}" target="_blank" rel="noopener">预览下发 ${svg('arrow')}</a>`:''
+  const reason=failed?`本地目录 R${db.generation} 已保存。${esc(s.error)}${expired?'':'请重试同步，无需重新发布。'}`:''
+  const holdTip=held?'模拟端已暂停下发，旧版预览已关闭。':''
+  const placeholders=s.placeholders>0?`<small class="placeholder-count">含 ${esc(s.placeholders)} 张占位图，仅用于本机模拟</small>`:''
+  return `<section id="sync-status" class="panel sync-card" data-state="${esc(s.status)}" data-held="${!!held}" aria-labelledby="sync-title">
+    <div class="between">
+      <div class="sync-title"><img src="/spot/cloud" alt="">
+        <div><h3 id="sync-title">发布同步 <span role="status" class="pill ${failed||held?'red':done?'green':'gold'}">${label}</span></h3>
+        <small>${lab?'演练区':'工作区'} · 本机模拟，未连接微信云端</small></div></div>
+      <div class="actions">${preview}${btn(action,'sync',done?'':'primary','',busy||expired?'disabled':'')}</div>
+    </div>
+    <dl class="sync-flow">
+      <div><dt>本地目录</dt><dd>R${esc(s.source)} ${db.active&&!expired?'':'<span>已暂停</span>'}</dd></div>
+      <div><dt>模拟端目录</dt><dd>${s.target?'R'+esc(s.target):'<span>未初始化</span>'} ${held?'<span>保护暂停</span>':s.target&&!s.active?'<span>已暂停</span>':''}</dd></div>
+      <div><dt>已校验菜谱</dt><dd>${s.target?esc(s.total):'—'} <span>份</span></dd></div>
+      <div><dt>已校验图片</dt><dd>${s.target?esc(s.images):'—'} <span>张</span></dd></div>
+    </dl>
+    ${placeholders}
+    ${reason||holdTip?`<p class="sync-alert" role="alert">${holdTip}${reason}</p>`:''}
+    <div class="between sync-meta"><small>${svg('clock')}${s.at?'最近尝试 '+when(s.at)+' · 本版 '+esc(s.attempts)+' 次':'当前版本尚未同步'}</small>
+      ${busy?btn('刷新状态','nav:versions','plain link'):failureSwitch('simulate-failure')}</div>
+  </section>`
+}
+function syncNotice(s,committed){
+  const prefix=committed?'本地已提交 R'+committed+'，':''
+  if(s?.status==='failed')toast(prefix+'模拟同步失败，请在版本记录中重试同步',true)
+  else if(s?.held)toast(prefix+'模拟端已暂停下发，请检查版本记录',true)
+  else if(s?.status==='synced')toast(prefix+'模拟端已同步至 R'+s.target)
+  else toast(prefix+'请在版本记录中检查同步状态。')
+}
+async function synchronize(){
+  const button=$('[data-do="sync"]')
+  button.disabled=true
+  button.textContent='同步中…'
+  try{
+    db.sync=await api('sync',{expect:db.generation,...consumeFailure()})
+    syncNotice(db.sync)
+  }finally{
+    versions()
+  }
+}
 function versions(){
-  $('#content').innerHTML=`<div class="notice">包含未审的初始试做库，仅供本机联调。回滚会生成新代次，并保留撤回清单与暂停状态。</div>
+  const targetBadge=db.sync?.held||db.expired.length?'<span class="pill red">模拟端保护暂停</span>':'<span class="pill green">模拟端当前版</span>'
+  $('#content').innerHTML=`${syncCard()}<div class="notice">包含未审的初始试做库，仅供本机联调。回滚会生成新代次，并保留撤回清单与暂停状态。</div>
     <div class="panel timeline">${db.timeline.map((v,i)=>`<article><div><span class="stamp">R${v.generation}</span></div>
-      <div><strong>${esc(v.label)}${v.action==='rollback'?'至 R'+Number(v.arg):''}</strong> ${!i?badge('当前版本'):''}
+      <div><strong>${esc(v.label)}${v.action==='rollback'?'至 R'+Number(v.arg):''}</strong> ${!i?badge('本地当前版'):''} ${db.sync?.target===v.generation?targetBadge:''}
       <p>${esc(v.audit?.note||'本地试用目录')} · ${v.total} 份可见</p>
       <small>${esc(v.releaseId)} ${v.audit?' · '+esc(v.audit.actor)+' · '+when(v.audit.at):''}</small></div>
       <div class="actions">${v.audit?.recipeId?btn('关联菜谱','open:'+v.audit.recipeId,'plain link'):''}
@@ -279,13 +339,20 @@ async function release(action,number){
   const preview=await api('preview',payload)
   const brief=(label,m)=>m?`<div class="dish"><div class="plate">${img(m.art)}</div>
     <div><strong>${label} · ${esc(m.title)}</strong><p>${esc(m.ingredients.join('、'))} · ${m.minutes} 分钟</p><small>配方 v${m.revision} · 图片 v${m.imageVersion}</small></div></div>`:''
-  const tip={remove:'撤回对此编号持续生效，回滚也不会恢复。',rollback:'恢复 R'+number+' 的菜谱，保留撤回清单和当前暂停状态。',pause:'本机预览将停止下发菜谱。',resume:'本机预览将恢复下发。',publish:'仅更新本机试用目录，未连接云开发环境。'}
+  const tip={remove:'撤回对此编号持续生效，回滚也不会恢复。',rollback:'恢复 R'+number+' 的菜谱，保留撤回清单和当前暂停状态。',pause:'本机预览将停止下发菜谱。',resume:'本机预览将恢复下发。',publish:'将更新本机试用目录。'}
   popup(title+' · 变更预览',`<div class="notice">R${db.generation} → R${preview.generation}　${tip[action]}</div>
     ${brief('当前',preview.before)+brief('新版',preview.incoming)}
     <div class="diff">${preview.changes.map(c=>`<p>${badge(c.kind)} <b>${esc(c.title)}</b>　${esc(c.fields.join('、'))}</p>`).join('')}</div>
-    ${entry('actor','操作人编号','演练运营')+entry('note','变更说明','演练专用-'+title)}`,
+    ${entry('actor','操作人编号','演练运营')+entry('note','变更说明','演练专用-'+title)}
+    <p class="sync-tip">确认后自动同步至${lab?'演练区':'工作区'}的本地模拟端，未连接微信云端。同步失败可单独重试。</p>
+    ${failureSwitch('simulate-commit-failure')}`,
     '确认'+title,async form=>{
-      const data=await api('commit',{...payload,...form})
+      const button=modal.querySelector('button[type="submit"]')
+      button.disabled=true
+      button.textContent='提交并同步中…'
+      let data
+      try{data=await api('commit',{...payload,...form,...consumeFailure()})}
+      finally{button.disabled=false;button.textContent='确认'+title}
       closeModal()
       dirty=false
       detail=null
@@ -293,7 +360,7 @@ async function release(action,number){
       await refresh()
       shell()
       window.scrollTo(0,0)
-      toast('已生成本地目录 '+data.releaseId)
+      syncNotice(data.sync,data.generation)
     },['remove','rollback','pause'].includes(action)?'risk':'primary')
 }
 
@@ -317,6 +384,11 @@ function line(n){
 }
 document.addEventListener('input',e=>{
   const input=e.target,key=input.dataset.field
+  if(lab&&input.hasAttribute('data-fault')){
+    simulateFailure=input.checked
+    document.querySelectorAll('[data-fault]').forEach(el=>{el.checked=simulateFailure})
+    return
+  }
   if(['query','category','filter'].includes(input.id)){
     if(input.id==='query')query=input.value
     if(input.id==='category')category=input.value
@@ -346,6 +418,7 @@ function canLeave(){
 async function handle(raw){
   const [action,key,arg]=raw.split(':')
   if(action==='close')return closeModal()
+  if(action==='sync')return synchronize()
   if(action==='nav'||action==='back'){
     if(!canLeave())return
     await refresh()

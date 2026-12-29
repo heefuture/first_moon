@@ -4,7 +4,7 @@
 
 ## 本地验证
 
-当前版本为 [P3.6 PostgreSQL 开发环境](docs/22-PostgreSQL.md)。[菜谱运营后台](docs/21-菜谱运营后台.md) 的工作稿、复核记录、发布和回滚都使用 PostgreSQL。云测试包导出适用于 CloudBase PG 环境的快照 SQL，实际云端部署尚未执行。
+当前版本为 [P3.7 发布同步](docs/23-发布同步.md)。[菜谱运营后台](docs/21-菜谱运营后台.md) 使用 [PostgreSQL](docs/22-PostgreSQL.md) 保存工作稿和发布任务。发布、撤回、回滚、暂停和恢复都会自动同步到本机模拟端。真实测试环境使用[独立的 CloudBase 部署命令](docs/23-CloudBase命令.md)，目前仅完成离线验证。
 
 Windows x64 使用 Node.js 24，在项目根目录运行以下命令。其他系统可使用独立 PostgreSQL 17 开发库，连接配置见 P3.6 说明。
 
@@ -16,6 +16,8 @@ npm start
 ```
 
 打开[本机工作区](http://127.0.0.1:38635/)或[独立演练区](http://127.0.0.1:38635/?lab=1)。安装依赖后也可双击 `scripts/start-ops.cmd`。公开源码未附带插画，可上传自有图片。Git 不跟踪本机数据库、口令、授权凭据和上传图。
+
+进入[演练区发布同步](http://127.0.0.1:38635/?lab=1#versions)，首次同步后可以在发布时勾选「模拟同步失败」，再重试并[预览模拟下发](http://127.0.0.1:38635/today?target=sim&lab=1)。也可运行 `npm run sync:demo` 在临时数据库完整演练。`npm run cloud:plan` 仅生成离线部署计划，需要完整配图。
 
 [P3.4 云端菜谱与本地模拟](docs/20-云端菜谱.md) 仍可独立运行。执行 `node scripts/delivery.cjs`，再打开 `design/demo/delivery.html`，可以在首页操作更新、撤回、回滚、暂停、断网与分块中断。模拟无需微信账号。测试云函数从单独的测试环境读取目录，尚未部署。
 
