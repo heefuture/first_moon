@@ -4,7 +4,9 @@
 
 ## 本地验证
 
-优先体验 [P3.1 家庭配餐与 42 天对照](docs/17-家庭配餐.md)。在项目根目录运行 `node scripts/family.cjs` 后打开 `design/demo/family.html`。可用 66 份试做稿比较家庭人数、库存余量、单灶与双灶用时、换菜反馈，查看备料清单和每道菜的推荐依据。没有本地图稿时以类别占位。
+优先体验 [P3.2 家庭配餐与 42 天版本对照](docs/18-家庭配餐对照.md)。在项目根目录运行 `node scripts/season.cjs` 后打开 `design/demo/season.html`。用 150 份未审稿比较家庭人数、库存、单灶与双灶用时、食物种类和换菜反馈。点「42 天版本对照」逐日检查新旧菜单。没有本地图稿时以类别占位。
+
+保留 [P3.1 家庭配餐](docs/17-家庭配餐.md)，运行 `node scripts/family.cjs` 后打开 `design/demo/family.html`，可单独复现原有 66 份试做稿。
 
 [P3 动态配餐与九个场景](docs/16-动态配餐.md) 仍可通过 `node scripts/scenarios.cjs` 生成，入口为 `design/demo/scenarios.html`。
 
@@ -13,6 +15,9 @@
 ```sh
 node --test scripts/recipes.test.cjs scripts/staging.test.cjs scripts/scenarios.test.cjs
 node --test scripts/family.test.cjs scripts/timing.test.cjs scripts/family-drafts.test.cjs
+node --test scripts/season.test.cjs scripts/season-drafts.test.cjs
+node scripts/season.cjs
+node scripts/season-drafts.cjs
 node scripts/family.cjs
 node planner/family-bench.js
 node scripts/family-drafts.cjs

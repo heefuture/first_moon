@@ -1,10 +1,33 @@
 'use strict'
 ;(()=>{
+// A previous manual import assigned a new local ID. Keep its edits by matching
+// the source locator as well. Never replace a user's existing recipe.
+function missingDrafts(records,batch){
+  const ids=new Set(records.map(r=>r.recipeId))
+  const refs=new Set(records.map(r=>r.sourceRef).filter(Boolean))
+  return batch.filter(row=>{
+    if(ids.has(row.recipeId)||(row.sourceRef&&refs.has(row.sourceRef)))return false
+    ids.add(row.recipeId)
+    if(row.sourceRef)refs.add(row.sourceRef)
+    return true
+  })
+}
+function importedRows(C,text,uid,records,additions){
+  const copies=C.importDrafts(text,uid)
+  // Skip pristine bundled entries already present. Preserve hand-edited
+  // entries as independent, unsigned copies even within a mixed file.
+  const originals=JSON.parse(text.replace(/^\uFEFF/,'')).records
+  const bundled=new Map(additions.map(r=>[r.recipeId,r]))
+  const pristine=new Set(originals.filter(r=>JSON.stringify(bundled.get(r.recipeId))===JSON.stringify(r)))
+  const pending=new Set(missingDrafts(records,[...pristine]))
+  return copies.filter((_,i)=>!pristine.has(originals[i])||pending.has(originals[i]))
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={missingDrafts,importedRows};return}
 const C=window.Workshop,seed=window.MOON_SEED
-const additions=window.FAMILY_DRAFTS||[]
+const additions=missingDrafts(seed.recipes,[...(window.FAMILY_DRAFTS||[]),...(window.SEASON_DRAFTS||[])])
 for(const item of additions)seed.art.push({key:item.artKey,label:item.title})
 function pendingDrafts(){
-  return additions.filter(item=>!db.records.some(m=>m.recipeId===item.recipeId||m.sourceRef===item.sourceRef))
+  return missingDrafts(db.records,additions)
 }
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replace(/[&"'<>]/g,c=>({'&':'&amp;','"':'&quot;',"'":'&#39;','<':'&lt;','>':'&gt;'}[c]))
@@ -365,7 +388,8 @@ $('file').onchange=async e=>{
   if(!file)return
   try{
     if(file.size>12*1024*1024)throw Error('文件超过 12 MB，请分批导入')
-    const rows=C.importDrafts(await file.text(),uid)
+    const rows=importedRows(C,await file.text(),uid,db.records,additions)
+    if(!rows.length){alert('这些预置试做稿均已在库，已保留当前版本。');return}
     if(!confirm('将新增 '+rows.length+' 份未审草稿副本，继续吗？'))return
     addRows(rows);$('modal').close();toast('已新增 '+rows.length+' 份草稿')
   }catch(err){alert('导入失败，原数据保留。'+err.message)}
@@ -378,7 +402,7 @@ try{
   shelf=window.openShelf(window.localStorage,shelfKey)
   const loaded=shelf.load()
   db=loaded?C.restore(loaded,seed):C.initial(seed)
-  if(!loaded)db.records.push(...structuredClone(additions))
+  if(!loaded)db.records.push(...structuredClone(pendingDrafts()))
   $('saved').textContent=loaded?'已保存到本机':'本机自动保存'
 }catch(e){
   let raw=null
@@ -387,7 +411,7 @@ try{
     blocked=true;warning('本机资料无法验证，已停止写入。')
     modal('请保留本机记录','<p>'+esc(e.message)+'</p>'+btn('raw','下载原始记录','solid'));return
   }
-  temporary=true;db=C.initial(seed);db.records.push(...structuredClone(additions));warning('浏览器不允许保存，请先导出 JSON 再离开。')
+  temporary=true;db=C.initial(seed);db.records.push(...structuredClone(pendingDrafts()));warning('浏览器不允许保存，请先导出 JSON 再离开。')
 }
 const favorites=['set-meat-tomato-egg','set-staple-pumpkin','set-veg-cabbage','set-soup-gourd','set-meat-chicken']
 if(!db.records.some(x=>x.recipeId.startsWith('local-')))db.records.sort((a,b)=>(favorites.indexOf(a.recipeId)+1||100)-(favorites.indexOf(b.recipeId)+1||100))

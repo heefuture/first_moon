@@ -6,7 +6,7 @@ const {signals,reasons}=require('./feedback')
 const slots=['breakfast','lunch','dinner','snack']
 const part=key=>key.split('.')[0]
 const primary=s=>s==='lunch'||s==='dinner'
-function prepareHousehold(catalog){
+function prepareHousehold(catalog,balance=null){
   const index=indexFoods(catalog)
   const byId=new Map(catalog.map(m=>[m.id,m]))
   function familyPolicy(params){
@@ -27,7 +27,7 @@ function prepareHousehold(catalog){
     function ledger(entries,full,objective=false){
       const planned=Object.create(null)
       for(const item of entries)planned[item.key]=item.m
-      const balance=new Map(stock)
+      const remaining=new Map(stock)
       const bills=new Map(),plates={},kitchen={}
       let coverage=0,opinion=0,penalty=0,late=0
       for(const slot of slots){
@@ -43,9 +43,9 @@ function prepareHousehold(catalog){
           const details=[]
           for(const row of scaled.get(m.id)){
             const {name,qty,unit}=row
-            const used=Math.min(qty,balance.get(name)||0)
+            const used=Math.min(qty,remaining.get(name)||0)
             const missing=qty-used
-            balance.set(name,(balance.get(name)||0)-used)
+            remaining.set(name,(remaining.get(name)||0)-used)
             points+=row.weight*used/qty
             if(readyFoods.has(name)){
               requested.add(name)
@@ -82,12 +82,13 @@ function prepareHousehold(catalog){
           if(dishes.length===4)late|=slot==='lunch'?1:2
         }
       }
-      const value=coverage+opinion-penalty
+      const value=coverage+opinion-penalty+(balance?balance.score(entries):0)
       if(objective)return {value,late}
       if(!full)return value
       return {value,kitchen,plates,bill:[...bills.values()].map(b=>({...b,left:b.available-b.used})),penalty}
     }
     return {
+      rotate:balance?.rotate,
       value:entries=>ledger(entries,false),
       // A long dish may need a different companion to fit the second burner.
       // Search pairs only on late meals. Never trade a newly late dinner for lunch.
@@ -96,6 +97,17 @@ function prepareHousehold(catalog){
         for(const [slot,flag] of [['lunch',1],['dinner',2]]){
           const mask=ledger(best,false,true).late
           if(!(mask&flag))continue
+          // No parallel work is possible on one burner. Ignore pre-cooking
+          // and reservations here to get a safe lower bound before enumerating.
+          if(burners===1){
+            const optimistic={people,burners,ready:[...readyFoods]}
+            const minimum=best.reduce((sum,x,i)=>{
+              if(part(x.key)!==slot)return sum
+              const options=i<fixed?[x]:pools[x.key]
+              return sum+Math.min(...options.map(y=>duration([y.m],optimistic)))
+            },0)
+            if(minimum>limit)continue
+          }
           const vars=[]
           for(let i=fixed;i<best.length;i++){
             if(part(best[i].key)!==slot)continue
@@ -167,7 +179,14 @@ function prepareHousehold(catalog){
             annotate(alt,ledger(entries.map(item=>item.key===key?{key,m:byId.get(alt.id)}:item),true))
           }
         }
-        return {...result,version:'family-3.1',people,burners,limit,kitchen:info.kitchen,bill:info.bill,
+        if(balance){
+          result.structure=balance.report(entries)
+          for(const m of Object.values(result.picked).concat(...Object.values(result.choices))){
+            m.groupsUsed=balance.profile(m.id).labels
+            m.soyMain=byId.get(m.id).course==='meat'&&byId.get(m.id).group==='legume'
+          }
+        }
+        return {...result,version:balance?'family-3.2':'family-3.1',people,burners,limit,kitchen:info.kitchen,bill:info.bill,
           need:info.bill.filter(b=>!b.basic&&b.missing>0).map(b=>b.name)}
       }
     }

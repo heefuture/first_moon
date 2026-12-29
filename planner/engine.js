@@ -50,7 +50,7 @@ function context(base,p){
     const ago=serial-epoch(entry.date)
     if(entry.confirmed===true&&ago>=1&&ago<=3)strings(entry.ids).forEach(id=>recent.add(id))
   }
-  return {serial,day:p.day,date:p.date,hint:weatherHint(p.weather),excluded,quick:p.quick===true,
+  return {serial,day:p.day,date:p.date,hint:weatherHint(p.weather),excluded,quick:p.quick===true,soyMain:p.soyMain===true,
     prefer:unique(strings(p.prefer).map(groupOf)).filter(t=>!excluded.includes(t)),
     pantry:new Set(strings(p.pantry).map(nameOf)),recent,withdrawn:new Set(strings(p.withdrawn))}
 }
@@ -58,6 +58,7 @@ function filterReason(m,ctx){
   if(ctx.withdrawn.has(m.id))return '已撤回'
   const blocked=m.groups.filter(t=>ctx.excluded.includes(t))
   if(blocked.length)return '排除'+blocked.join('、')
+  if(m.course==='meat'&&m.group==='legume'&&!ctx.soyMain)return '未启用豆制品替代主菜'
   if(ctx.quick){
     if(m.minutes>20)return '单道估时超过 20 分钟'
     const missing=m.needs.filter(t=>!ctx.pantry.has(t))
@@ -65,13 +66,14 @@ function filterReason(m,ctx){
   }
   return ''
 }
-function assess(m,key,ctx,rotation){
+function assess(m,key,ctx,rotation,policy){
   const i=rotation.get(m.id)
   const terms=[]
   const add=(reason,points)=>terms.push({reason,points})
   // Each date de-prioritizes one third of each deck. Within the other two
   // thirds, vary the ordering by date and slot so entire sets do not cycle together.
-  if((i+ctx.serial)%3===0)add('轮换降权',-64)
+  if(policy?.rotate)policy.rotate(m,ctx.serial,add)
+  else if((i+ctx.serial)%3===0)add('轮换降权',-64)
   const turn=hash([version,ctx.date,key,m.id].join('/'))
   add('日期轮换',turn%30)
   if(ctx.recent.has(m.id))add('近三天已确认过',-120)
@@ -138,7 +140,7 @@ function createSimulator(catalog,policyFactory=null){
       for(const m of base.rows.filter(m=>m.course===category(key))){
         const reason=filterReason(m,ctx)
         if(reason)rejections[key].push({id:m.id,title:m.title,reason})
-        else pools[key].push(assess(m,key,ctx,rotation))
+        else pools[key].push(assess(m,key,ctx,rotation,policy))
       }
       pools[key].sort((a,b)=>b.score-a.score||compare(a.m.id,b.m.id))
     }

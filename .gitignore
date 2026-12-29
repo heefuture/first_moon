@@ -18,6 +18,7 @@
 /docs/*
 !/docs/16-动态配餐.md
 !/docs/17-家庭配餐.md
+!/docs/18-家庭配餐对照.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/
@@ -52,3 +53,4 @@
 *.sqlite*
 .DS_Store
 Thumbs.db
+/workshop/season-data.js

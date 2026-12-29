@@ -1,0 +1,19 @@
+
+#structure:not([hidden]),#structure>div,#pair,.versus,.foodgroups{display:flex;align-items:center;gap:12px}
+#structure:not([hidden]){justify-content:space-between;flex-wrap:wrap;background:#fffdf8;border:1px solid #e6decd;border-radius:15px;padding:12px 19px;margin:12px 0 22px;font-size:14px}
+#structure>div{flex-wrap:wrap}#structure>div span{color:#776454;font-size:13px}
+#structure button{font-size:13px}
+#structure .review{background:#e8f0e5;color:var(--green);font-weight:bold;border-radius:12px;padding:8px 13px}
+#pair label{font-size:12px;flex:1;min-width:0}
+#pair label:first-child{flex:1.6}
+#body #pair select{width:100%;margin-top:4px;padding:9px 5px}
+.versus{align-items:stretch}
+.comparecard{flex:1;min-width:0;padding:13px;border-radius:14px;background:#f9efe3;font-size:13px;color:#75492c}
+.comparecard:last-child,.foodgroups span{background:#eaf1e6;color:#345447}
+.comparecard small{display:block;margin:4px 0 14px}
+#body .comparecard p{margin:2px 0 12px}
+.foodgroups{flex-wrap:wrap;gap:6px}.foodgroups span{padding:5px 9px;border-radius:11px;font-size:13px}
+#popup:has(#pair){width:min(645px,95%)}
+#results table td:last-child{font-weight:600;color:var(--green)}
+#results .buffer{color:#955025}#body #results :is(td,th){padding-top:6px;padding-bottom:6px}
+@media(max-width:700px){#structure:not([hidden]){padding:12px}#structure>div{justify-content:space-between;width:100%;gap:7px}#structure>div span{font-size:12px}.versus{gap:6px}.comparecard{padding:10px}}

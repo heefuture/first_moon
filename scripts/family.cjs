@@ -8,19 +8,22 @@ const {scenarios}=require('../planner/households')
 const root=path.resolve(__dirname,'..')
 const read=f=>fs.readFileSync(path.join(root,f),'utf8')
 const catalog=pilot.concat(extra)
-function build(){
+function build(items=catalog,comparison=null){
   const images={}
-  for(const m of catalog){
+  for(const m of items){
     if(!/^[a-z0-9-]+$/.test(m.art))throw Error('图稿编号无效')
-    const source=m.art.startsWith('extra-')?'design/food/family':'miniprogram/dishes'
+    const source=m.art.startsWith('fast-')?'design/food/season':m.art.startsWith('extra-')?'design/food/family':'miniprogram/dishes'
     const file=path.join(root,source,m.art+'.png')
     if(fs.existsSync(file))images[m.art]='data:image/png;base64,'+fs.readFileSync(file).toString('base64')
   }
-  const modules=['food','engine','cases','stock','timing','feedback','family','households'].map(name=>
+  const modules=['food','engine','cases','stock','timing','feedback','family','households','structure'].map(name=>
     'lib["./'+name+'"]=(function(){const module={exports:{}};\n'+read('planner/'+name+'.js')+'\nreturn module.exports})()').join(';\n')
   const script='const lib={},require=k=>lib[k];\n'+modules+';\nconst payload='+
-    JSON.stringify({catalog,images}).replace(/</g,'\\u003c')+';\n'+read('planner/family-view.js')
-  return read('planner/family-page.html').replace('/*STYLE*/',()=>read('planner/style.css')+'\n'+read('planner/family.css')).replace('/*SCRIPT*/',()=>script)
+    JSON.stringify({catalog:items,images,comparison}).replace(/</g,'\\u003c')+';\n'+
+    (comparison?read('planner/season-view.js')+'\n':'')+read('planner/family-view.js')
+  return read('planner/family-page.html').replace('66 份试做稿',items.length+' 份试做稿')
+    .replace('/*STYLE*/',()=>read('planner/style.css')+'\n'+read('planner/family.css')+(comparison?read('planner/season.css'):''))
+    .replace('/*SCRIPT*/',()=>script)
 }
 function report(){
   const api=prepareHousehold(catalog)

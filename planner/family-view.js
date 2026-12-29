@@ -4,7 +4,8 @@ const {courseNames,category}=require('./engine')
 const {initial,scenarios,cupboard}=require('./households')
 const {hot,cold}=require('./cases')
 const {reasons}=require('./feedback')
-const api=prepareHousehold(payload.catalog)
+const season=!!payload.comparison
+const api=prepareHousehold(payload.catalog,season?require('./structure').structure(payload.catalog):null)
 const slots={breakfast:'早餐',lunch:'午餐',dinner:'晚餐',snack:'加餐'}
 const $=key=>document.getElementById(key)
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -14,7 +15,7 @@ const tick=(id,text,checked)=>'<label><input type="checkbox" id="'+id+'" '+(chec
 const image=m=>payload.images[m.art]?'<img alt="" src="'+payload.images[m.art]+'">':'<span class="placeholder">'+courseNames[m.course]+'</span>'
 const title=id=>payload.catalog.find(m=>m.id===id)?.title||'未知菜品'
 const describe=k=>slots[k.split('.')[0]]+(k.includes('.')?' · '+courseNames[category(k)]:'')
-const key='moon.p31.swap-feedback.v1'
+const key=season?'moon.p32.swap-feedback.v1':'moon.p31.swap-feedback.v1'
 let feedback=[],persist=false,active=0,p,r,toastClock
 const close=()=>$('popup').close()
 function toast(message){
@@ -54,12 +55,13 @@ function dish(k){
   if(!m)return '<article class="missing"><b>'+courseNames[category(k)]+'空缺</b><small>'+esc(r.gaps.find(g=>g.key===k)?.reason)+'</small></article>'
   const need=m.details.filter(t=>m.missing.includes(t.name))
   const note=need.length?'缺 '+need[0].name+' '+need[0].missing+need[0].unit+(need.length>1?' 等 '+need.length+' 项':''):'主要食材足量'
-  return '<article><span class="type">'+courseNames[m.course]+'</span><button data-click="details" data-key="'+k+'" class="dish">'+image(m)+
-    '<b>'+m.title+(m.id.startsWith('extra-')?'<span class="tag">新</span>':'')+'</b><small>'+(m.locked?'已手选 · ':'')+m.method+' · '+p.people+' 人份</small></button>'+
+  return '<article><span class="type">'+(m.soyMain?'豆类主菜':courseNames[m.course])+'</span><button data-click="details" data-key="'+k+'" class="dish">'+image(m)+
+    '<b>'+m.title+(m.id.startsWith(season?'fast-':'extra-')?'<span class="tag">新</span>':'')+'</b><small>'+(m.locked?'已手选 · ':'')+m.method+' · '+p.people+' 人份</small></button>'+
     '<div class="reason '+(need.length?'short':'')+'">'+esc(note)+'</div><div class="opts">'+btn('details','用量与做法',k)+btn('choose','换一道',k)+'</div></article>'
 }
 const listFoods=()=>r.bill.filter(a=>!a.basic&&a.missing)
 function render(){
+  if(season)renderStructure()
   $('scenes').innerHTML=scenarios.map((s,i)=>'<button data-click="scene" data-key="'+i+'" aria-pressed="'+(active===i)+'">'+s.label+'</button>').join('')
   for(const k of ['people','burners','limit'])$(k).value=p[k]
   $('feedback').textContent='换菜记录'+(feedback.length?' · '+feedback.length:'')
@@ -70,6 +72,9 @@ function render(){
     p.snack?'':'不选加餐',Object.keys(p.locks||{}).length?'已固定 '+Object.keys(p.locks).length+' 道':''].filter(Boolean).join('　·　'))+btn('reroll','解除手选重算')
   const flags=r.warnings.map(w=>describe(w.key)+' 已取消手选，'+w.reason)
   if(r.gaps.length)flags.push('有 '+r.gaps.length+' 个位置没有符合条件的菜，已留空。用时只统计已选菜')
+  if(season&&['lunch.meat','dinner.meat'].every(k=>r.picked[k]?.soyMain&&!r.choices[k].length)){
+    flags.push('当前条件下只有两道豆制品主菜，每天都会重复。替代只调整菜单位置，营养成分仍需核对')
+  }
   for(const slot of ['lunch','dinner']){
     const m=r.kitchen[slot]
     if(m?.over)flags.push(slots[slot]+'预计超出目标 '+m.over+' 分钟')
@@ -90,11 +95,13 @@ function render(){
 }
 function settings(){
   const avoid=['鸡蛋','奶类','大豆','小麦','鱼类','虾类','猪肉','牛肉','鸡肉','大米','山药','蒜']
+  if(season)avoid.push('荞麦面','燕麦片','玉米','鲜豌豆','红扁豆','芋头')
   dialog('日期、口味与忌口',
     '<label class="switchline">模拟日期<input type="date" id="date" required value="'+p.date+'"></label>'+
     '<label class="switchline">月子天数，0 表示未设置<input type="number" id="day" min="0" max="365" step="1" required value="'+p.day+'"></label>'+
     '<label class="switchline">天气<select id="weather">'+opts({none:'不使用',hot:'30℃ · 湿度 72%',cold:'9℃ · 湿度 56%'},p.weather===hot?'hot':p.weather===cold?'cold':'none')+'</select></label>'+
     '<label class="switchline">想吃的食材<select id="prefer">'+opts({'':'不限',...Object.fromEntries(['番茄','冬瓜','鱼类','虾类','鸡蛋','鸡肉','猪肉','牛肉','鲜香菇','大豆','玉米','南瓜'].map(n=>[n,n]))},p.prefer?.[0]||'')+'</select></label>'+
+    (season?tick('soyMain','允许用豆制品替代荤菜位',!!p.soyMain):'')+
     '<h3>排除的食材组</h3><div class="checks">'+avoid.map(n=>tick('ex'+n,n,p.exclude.includes(n))).join('')+'</div>'+
     '<p>只检查已登记的食材。不能判断交叉接触或严格过敏风险。</p>'+tick('snack','保留可选加餐',p.snack)+btn('apply','应用条件','','solid'))
 }
@@ -140,6 +147,7 @@ function timeline(slot){
 function details(k){
   const m=r.picked[k]
   dialog(m.title,'<div class="panelhead">'+image(m)+'<p>'+describe(k)+' · '+p.people+' 人份<br>'+esc(m.reasons.join(' · '))+'</p></div>'+
+    (season?'<p>本菜包含 '+esc(m.groupsUsed.join('、'))+(m.soyMain?' · 豆制品替代主菜':'')+'</p>':'')+
     '<h3>本菜用量与库存抵扣</h3>'+grid(m.details)+'<p>库存按先用先扣计算，调味料为试做估量。</p>'+
     '<h3>做法</h3><ol class="details">'+m.steps.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>'+
     '<details><summary>查看推荐依据</summary><p>'+esc(m.reasons.join(' · '))+'。该餐总估时 '+m.mealMinutes+' 分钟。</p>'+
@@ -180,6 +188,8 @@ function log(){
 function handle(d){
   const k=d.key
   switch(d.click){
+    case 'structure':showStructure();break
+    case 'compare':showComparison();break
     case 'close':close();break
     case 'scene':select(Number(k));break
     case 'reroll':active=-1;calculate({...p,locks:{}});break
@@ -193,7 +203,7 @@ function handle(d){
       const prefer=$('prefer').value
       active=-1
       calculate({...p,day:+$('day').value,date:$('date').value,weather:({hot,cold})[$('weather').value]||null,
-        prefer:prefer?[prefer]:[],exclude,snack:$('snack').checked,locks:p.date===$('date').value?p.locks:{}})
+        prefer:prefer?[prefer]:[],exclude,soyMain:season&&$('soyMain').checked,snack:$('snack').checked,locks:p.date===$('date').value?p.locks:{}})
       close();break
     }
     case 'bill':bill();break
