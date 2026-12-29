@@ -1,0 +1,99 @@
+<view class="d-modal mineSheet journalSheet" aria-label="我的记录">
+  <view class="journalNav">
+    <button class="mineBack" bindtap="journalBack" aria-label="返回">
+      <image class="mineArrow" src="/assets/icons/back.png" mode="aspectFit"/>返回
+    </button>
+    <button class="journalJump" bindtap="journalNotes">{{journal.notes?'回到日历':'历史留言'}} ›</button>
+  </view>
+  <view class="mineContent journalBody">
+    <view class="journalHero">
+      <view class="journalSun"></view>
+      <image class="journalBranch" src="/assets/spot/branch.png" mode="aspectFit"/>
+      <image class="journalBloom" src="/assets/spot/flowers.png" mode="aspectFit"/>
+      <image class="journalArt" src="{{journal.notes?'/assets/spot/diary.png':'/assets/spot/calendar.png'}}" mode="aspectFit"/>
+      <view class="journalTitle">{{journal.notes?'历史留言':'打卡日历'}}</view>
+      <view class="journalHint">{{reviewRequired?'核对设置前仅本次可见':saved?'按北京时间记录':'未开启本机保存 · 仅本次可见'}}</view>
+    </view>
+    <view class="journalPaper">
+      <block wx:if="{{!journal.notes}}">
+        <view wx:if="{{!writing}}" class="journalMonth">
+          <button class="journalArrow" data-date="{{journal.calendar.previous}}" bindtap="journalDay" disabled="{{!journal.calendar.previous}}" aria-label="上个月">‹</button>
+          <view class="journalMonthName">{{journal.calendar.month}}</view>
+          <button class="journalArrow" data-date="{{journal.calendar.next}}" bindtap="journalDay" disabled="{{!journal.calendar.next}}" aria-label="下个月">›</button>
+          <button class="journalJump" bindtap="journalToday">回今天</button>
+        </view>
+        <view wx:if="{{!writing}}" class="journalGrid">
+          <view wx:for="{{journal.calendar.week}}" wx:key="*this" class="journalWeek">{{item}}</view>
+          <button wx:for="{{journal.calendar.cells}}" wx:key="date" data-date="{{item.date}}" class="journalCell {{item.selected?'chosen':''}} {{item.current?'now':''}}"
+            disabled="{{item.disabled}}" aria-hidden="{{item.blank}}" aria-label="{{item.aria}}" aria-pressed="{{item.selected}}" bindtap="journalDay">
+            <view wx:if="{{!item.blank}}" class="journalNum">{{item.num}}</view>
+            <view wx:if="{{!item.blank}}" class="journalMarks">
+              <view wx:if="{{item.done}}" class="journalTick"></view>
+              <view wx:if="{{item.meal}}" class="journalDot"></view>
+            </view>
+          </button>
+        </view>
+        <view wx:if="{{!writing}}" class="journalKey"><view class="journalTick"></view>已打卡<view class="journalDot"></view>已选餐</view>
+        <view class="journalCard">
+          <view class="journalRow">
+            <text class="journalDay">{{journal.text}}</text>
+            <text wx:if="{{journal.done}}" class="journalBadge">✓ 已打卡</text>
+          </view>
+          <block wx:if="{{writing}}">
+            <view class="journalLabel">写一句给自己</view>
+            <textarea class="journalInput" data-key="journal" value="{{noteDraft}}" bindinput="noteInput" maxlength="-1" cursor-spacing="110" aria-label="写一句给自己" placeholder="想记住今天的哪一刻？"></textarea>
+            <view class="journalCount">{{noteCount}} / 200</view>
+            <view wx:if="{{noteConflict}}" class="journalWarning">
+              这天的记录已变化。请先保留草稿，再取消编辑并重新查看。
+              <view wx:if="{{journal.note}}" class="journalText">最新留言　{{journal.note}}</view>
+            </view>
+            <view class="journalRow">
+              <button class="journalAction" bindtap="cancelNote">取消编辑</button>
+              <button class="d-btn journalSave" bindtap="saveNote" disabled="{{!noteCount || noteConflict}}">{{journal.done?'保存留言':'保存并打卡'}}</button>
+            </view>
+          </block>
+          <block wx:if="{{!writing}}">
+            <view wx:if="{{journal.note}}" class="journalText" user-select="{{true}}">{{journal.note}}</view>
+            <view wx:if="{{!journal.done && !journal.today}}" class="journalQuiet">这一天没有打卡。</view>
+            <view wx:if="{{journal.done || journal.today}}" class="journalRow journalControls">
+              <button wx:if="{{!journal.done}}" class="d-btn journalMark" bindtap="checkin">今日打卡</button>
+              <button class="journalAction" bindtap="writeNote">{{journal.note?'修改留言':'写一句给自己'}} ›</button>
+              <button wx:if="{{journal.note}}" class="journalSecondary" bindtap="removeNote">删除留言</button>
+              <button wx:if="{{journal.done}}" class="journalSecondary" bindtap="removeCheckin">取消打卡</button>
+            </view>
+          </block>
+        </view>
+        <block wx:if="{{!writing}}">
+          <view class="journalMealTitle"><image class="journalBowl" src="/assets/spot/bowl.png" mode="aspectFit"/>选定的菜<text class="journalRange">近 42 天</text></view>
+          <view wx:for="{{recordRows}}" wx:key="slot" class="journalMeal">
+            <image class="journalIcon" src="{{item.icon}}" mode="aspectFit"/>
+            <text class="journalSlot">{{item.label}}</text>
+            <view class="journalChoices">{{item.titles}}<view wx:if="{{item.hint}}" class="journalQuiet">{{item.hint}}</view></view>
+          </view>
+          <view wx:if="{{!recordRows.length}}" class="journalQuiet">{{journal.hasHistory?'这一天没有确认过选餐。':'仅保留最近 42 天的选餐记录。'}}</view>
+          <button wx:if="{{photoUrl}}" class="journalAction" bindtap="photo">查看本次预览的照片 ›</button>
+        </block>
+      </block>
+      <block wx:if="{{journal.notes}}">
+        <view wx:if="{{!history.list.length}}" class="journalBlank">
+          <image class="journalTea" src="/assets/spot/tea.png" mode="aspectFit"/>
+          <view>还没有留言</view>
+          <button class="journalAction" bindtap="journalToday">回到今天，写一句 ›</button>
+        </view>
+        <view wx:for="{{history.list}}" wx:key="date">
+          <view wx:if="{{item.month}}" class="journalGroup">{{item.month}}</view>
+          <button class="journalCard journalNote" data-date="{{item.date}}" bindtap="journalDay">
+            <view class="journalRow"><text class="journalDay">{{item.label}}</text><text class="journalEnter">查看 ›</text></view>
+            <view class="journalText">{{item.note}}</view>
+          </button>
+        </view>
+        <button wx:if="{{history.more}}" class="journalAction" bindtap="moreNotes">更早的留言 ›</button>
+      </block>
+    </view>
+  </view>
+  <view class="tabs mineTabs">
+    <button class="tab" bindtap="journalHome"><image class="tabArt" src="/assets/icons/today.png"/>今天</button>
+    <view class="tab accent"><image class="tabArt" src="/assets/icons/records-on.png"/>记录</view>
+    <button class="tab" bindtap="journalMine"><image class="tabArt" src="/assets/icons/mine.png"/>我的</button>
+  </view>
+</view>

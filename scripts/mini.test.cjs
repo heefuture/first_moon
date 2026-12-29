@@ -35,6 +35,50 @@ function page(t,initial=''){
   p.onLoad()
   return p
 }
+test('记录沿用本机保存开关，保留第 42 天选餐并清理更早的日期，照片和位置不入库',t=>{
+  const p=page(t)
+  p.checkin()
+  p.writeNote()
+  p.noteInput(event({},'记住今天的午餐'))
+  p.saveNote()
+  assert.equal(p.io.writes,0)
+  p.journalMine()
+  p.profile.choices[shiftDate(date,-42)]={lunch:[fixed['lunch.meat']]}
+  p.profile.choices[shiftDate(date,-41)]={lunch:[fixed['lunch.meat']]}
+  p.setData({photoUrl:'local-test-image',city:'仅作测试'})
+  p.mineItem(event({key:'storage'}))
+  p.rememberChange(event({},true))
+  p.confirmMine()
+  assert.equal(p.io.cache.entries[date].note,'记住今天的午餐')
+  assert.ok(p.io.cache.choices[shiftDate(date,-41)])
+  assert.equal(p.io.cache.choices[shiftDate(date,-42)],undefined)
+  assert.doesNotMatch(JSON.stringify(p.io.cache),/local-test-image|仅作测试|weather|latitude|photoUrl/)
+  p.onLoad()
+  assert.equal(p.data.dayDone,true)
+  p.settings()
+  p.mineItem(event({key:'storage'}))
+  p.rememberChange(event({},false))
+  p.confirmMine()
+  assert.deepEqual(p.entries,{})
+  assert.equal(p.io.cache,null)
+})
+
+test('损坏的打卡档案暂停覆盖。只有明确清除后才进入忌口复核',t=>{
+  const p=page(t,{...raw(),entries:{[date]:{note:'不可读旧记录'}}})
+  assert.equal(p.data.archiveError,true)
+  p.reviewExclusions()
+  p.confirmMine()
+  assert.equal(p.io.writes,0)
+  p.io.confirm=false
+  p.discardBrokenArchive()
+  assert.equal(p.io.cache.entries[date].note,'不可读旧记录')
+  p.io.confirm=true
+  p.discardBrokenArchive()
+  assert.equal(p.io.cache,null)
+  assert.equal(p.data.panel,'exclude')
+  assert.equal(p.data.saved,false)
+})
+
 test('七个家庭场景与 P3.2 试算逐菜、逐项用量、时序和缺位一致',()=>{
   assert.equal(catalog.length,150)
   const fixtures=samples()

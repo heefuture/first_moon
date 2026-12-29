@@ -51,6 +51,7 @@
           <block wx:if="{{panel==='inventory'}}">家里还有哪些食材？</block>
           <block wx:if="{{panel==='start'}}">从哪天开始坐月子？</block>
           <block wx:if="{{panel==='storage'}}">记住我的选择</block>
+          <block wx:if="{{panel==='household'}}">{{familyStatus==='conflict'?'核对两份档案':'换台设备，接着记录'}}</block>
           <block wx:if="{{panel==='privacy'}}">你的信息用在哪里</block>
           <block wx:if="{{panel==='about'}}">初月 · 每日陪伴</block>
           <block wx:if="{{panel==='catalog'}}">菜谱版本</block>
@@ -135,9 +136,42 @@
       </view>
       <view class="mineDetails" wx:if="{{panel==='storage'}}">
         <view class="mineField">在本机保存<switch checked="{{remember}}" color="#df502c" aria-label="在本机保存" bindchange="rememberChange"/></view>
-        <view class="mineHelp">开启后，这台设备会记住月子开始日期、饮食偏好、家庭用餐设置、食材库存、近期餐单和换菜反馈。位置、天气和照片不会写入这份记录。</view>
+        <view class="mineHelp">开启后，这台设备会记住开始日期、饮食偏好、家庭设置、食材库存、已选餐单、换菜反馈、打卡和留言。位置、天气和照片不会写入。</view>
         <view class="mineHint">关闭并保存时，会先请你确认清除本机记录。</view>
       </view>
+      <block wx:if="{{panel==='household'}}">
+        <view class="mineDetails familyCard">
+          <view class="familyHead">
+            <view class="familyTitle">{{familySimulated?'本机模拟端':'微信测试环境'}}</view>
+            <text class="familyFlag {{familyStatus==='synced'?'familyOkay':''}}">{{familyLabel}}</text>
+          </view>
+          <view wx:if="{{familyRevision}}" class="familyVersion">远端档案 · 第 {{familyRevision}} 版</view>
+          <view class="mineHelp">{{familyHint}}</view>
+          <view class="familyCompare" wx:for="{{comparison}}" wx:key="label">
+            <view class="familyHead"><text class="familySide">{{item.label}}</text>{{item.summary}}</view>
+            <view>忌口 · {{item.exclude}}</view>
+            <view>{{item.counts}}</view>
+            <view class="familyLast" wx:if="{{item.note}}">{{item.note}}</view>
+          </view>
+          <view class="familyActions" wx:if="{{familyStatus==='conflict'}}">
+            <button class="d-btn" bindtap="resolveFamily" data-keep="remote">使用远端档案</button>
+            <button class="familyOutline" bindtap="resolveFamily" data-keep="local">保留本机档案</button>
+          </view>
+          <view class="familyActions" wx:if="{{familyStatus!=='conflict' && familyStatus!=='account'}}">
+            <button class="d-btn" wx:if="{{!familyEnabled}}" bindtap="enableFamily" disabled="{{familyStatus==='syncing'}}">开启同步</button>
+            <button class="d-btn" wx:if="{{familyEnabled}}" bindtap="syncFamily" disabled="{{familyStatus==='syncing'}}">{{familyStatus==='syncing'?'同步中…':familyStatus==='error'?'重试同步':'立即同步'}}</button>
+          </view>
+        </view>
+        <view class="mineDetails">
+          <view class="mineTopic">哪些内容会同步？</view>
+          <view class="mineHelp">开始日期、家庭与厨房、忌口和偏好、食材库存、近 42 天与未来一周的已选餐单、最近 100 条换菜反馈，以及最多 366 天的打卡与留言。</view>
+          <view class="mineHint">不包含位置、天气或照片。仅供联调，请使用虚构资料。{{familySimulated?'本次模拟以当前浏览器区分账号，数据保存在本机 PostgreSQL。':''}}</view>
+        </view>
+        <view class="familyManage" wx:if="{{familyStatus!=='syncing' && (familyEnabled || hasFamily)}}">
+          <button wx:if="{{familyEnabled}}" bindtap="disableFamily">暂停同步</button>
+          <button wx:if="{{hasFamily && familyStatus!=='account'}}" class="familyErase" bindtap="eraseFamily">清空远端档案</button>
+        </view>
+      </block>
       <view class="mineDetails" wx:if="{{panel==='catalog'}}">
         <view class="mineTopic">{{versionLabel}}</view>
         <view class="mineHelp">{{checking?'正在检查更新…':catalogNote}}</view>
@@ -154,7 +188,8 @@
         <view class="mineTopic">城市与天气</view>
         <view class="mineHelp">点定位后，设备在本机匹配城市。确认城市后，天气服务 Open-Meteo 会收到城市中心坐标和网络地址，不会收到设备坐标或饮食偏好。</view>
         <view class="mineTopic">打卡与照片</view>
-        <view class="mineHelp">仅供本次试用，不会上传。关闭或重新加载后，照片预览和打卡记录会消失。</view>
+        <view class="mineHelp">打卡和留言随本机保存设置保留。照片只在本次设备预览，退出后不保留，也不会上传。</view>
+        <view wx:if="{{familyAvailable}}" class="mineHelp">家庭档案同步默认关闭。主动开启后才会同步上述档案、已选餐单、打卡和留言。可在「家庭档案同步」暂停或删除远端副本。</view>
       </view>
       <view class="mineDetails" wx:if="{{panel==='about'}}">
         <view class="mineHelp">初月帮你和家人一起安排月子里的每一餐。选好今天的菜，就可以把做法复制给家人。</view>
@@ -163,7 +198,7 @@
         <view class="mineHint">试用版 · 菜谱尚未经过专业审校，特殊饮食请遵循医嘱。</view>
       </view>
     </view>
-    <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy' && panel!=='catalog'}}">
+    <view class="mineFooter" wx:if="{{panel!=='about' && panel!=='privacy' && panel!=='catalog' && panel!=='household'}}">
       <button class="d-btn" bindtap="confirmMine">{{panel==='exclude'||panel==='prefer'?'保存选择 · 已选 '+pickCount+' 种':panel==='inventory'?'保存库存 · 已填 '+stockCount+' 种':panel==='start'?'保存日期':'保存设置'}}</button>
     </view>
   </block>

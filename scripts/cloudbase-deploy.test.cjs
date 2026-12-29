@@ -106,6 +106,54 @@ test('默认预览离线可执行。真实步骤必须显式核对环境、内�
   assert.throws(()=>target({WX_TEST_ENV:'prod',WX_TEST_BUCKET:'test',WX_TEST_APPID:settings.appid}),/生产/)
   assert.throws(()=>plan(b.release,{...b.files,'data/active.sql':'tampered'},settings),/SQL/)
   assert.throws(()=>plan(b.release,{...b.files,'data/images.json':'[]'},settings),/图片清单/)
+  assert.throws(()=>plan(b.release,{...b.files,'cloudfunctions/moonHousehold/target.json':'{}'},settings),/目标/)
+  assert.notEqual(plan(b.release,{...b.files,'data/household.sql':'changed'},settings).summary.fingerprint,b.summary.fingerprint)
+})
+
+test('独立核对档案表、初始化与函数白名单。仅查结构，不读取用户内容',async()=>{
+  const b=build(),fixture=fake(b)
+  const privateFn=b.summary.privateFn
+  let marker='new',deployed=false,writes=0
+  const options={
+    recheck:fixture.recheck,
+    run(cwd,argv,json){
+      const [kind,action,name,sql]=argv
+      if(kind==='postgres'&&sql===b.files['data/household.sql']){
+        assert.equal(marker,'new')
+        marker='owned'
+        writes++
+        return {Rows:[]}
+      }
+      if(kind==='postgres'&&sql.startsWith('SELECT CASE WHEN to_regnamespace')){
+        assert.doesNotMatch(sql,/FROM moon_household|payload|principal/i)
+        return {Rows:[JSON.stringify([marker])]}
+      }
+      if(kind==='function'&&action==='list')return {Functions:deployed?[{FunctionName:privateFn}]:[]}
+      if(kind==='function'&&action==='deploy'){
+        assert.equal(name,'moonHousehold')
+        const folder=path.join(cwd,'cloudfunctions',name)
+        assert.deepEqual(fs.readdirSync(folder).sort(),['contract.js','dictionary.json','index.js','package.json','target.json'])
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder,'target.json'),'utf8')),{env:settings.env,appid:settings.appid})
+        deployed=true
+        return {success:true,results:[{name,status:'success',action:'create'}]}
+      }
+      return fixture.run(cwd,argv,json)
+    }
+  }
+  const act=action=>execute(args(action,b),b,options)
+  assert.equal((await act('family-check')).installed,false)
+  await assert.rejects(act('family-function'),/先安装/)
+  marker='unknown'
+  await assert.rejects(act('family-db'),/同名/)
+  marker='new'
+  assert.equal((await act('family-db')).installed,true)
+  await assert.rejects(act('family-db'),/已存在/)
+  assert.equal((await act('family-function')).functionName,privateFn)
+  await assert.rejects(act('family-function'),/已存在/)
+  assert.equal((await act('family-check')).functionExists,true)
+  assert.equal(writes,1)
+  assert.equal(fixture.state.writes,0)
+  assert.equal(fixture.state.images.size,0)
 })
 
 test('真实脚本模拟云端预检与首次新建 V2 事件函数，不覆盖同名资源',async()=>{

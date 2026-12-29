@@ -51,6 +51,22 @@ node scripts/cloudbase-deploy.cjs publish --test-env $testEnv --confirm $fingerp
 node scripts/cloudbase-deploy.cjs verify --test-env $testEnv --confirm $fingerprint
 ```
 
+## 家庭档案单独部署
+
+上述菜谱发布命令不写入用户数据。新增的三个步骤使用同一套目标校验和指纹，计划已包含家庭函数、标准食材字典和迁移 SQL 的摘要。需要在同一个独立测试环境中单独执行。仅当检查确认目标资源不存在时才执行对应的新建命令。
+
+```powershell
+node scripts/cloudbase-deploy.cjs family-check --test-env $testEnv --confirm $fingerprint
+node scripts/cloudbase-deploy.cjs family-db --test-env $testEnv --confirm $fingerprint
+node scripts/cloudbase-deploy.cjs family-function --test-env $testEnv --confirm $fingerprint
+node scripts/cloudbase-deploy.cjs family-check --test-env $testEnv --confirm $fingerprint
+```
+
+- `family-check` 仅核对结构标识和函数是否存在，不读取用户档案。目标结构不完整或同名资源归属不明时停止。
+- `family-db` 首次创建 `moon_household.accounts` 和 `public.moon_household_v1`。仅允许受信服务端角色执行数据库函数。要在控制台核实实际服务角色授权，确认客户端无法直接查询或修改档案，也不能直接执行 RPC。参考 [CloudBase PostgreSQL 数据库函数](https://docs.cloudbase.net/database/postgresql/functions)。
+- `family-function` 只新建 `moonHousehold` 事件函数。为该函数单独设置服务端身份，限制到本项目微信小程序调用。脚本不会覆盖现有同名函数。核对运行上下文中的环境、AppID 与微信身份，再做双账号隔离与清除测试。不接收客户端声明的用户 ID。
+- 云函数部署和表创建是独立操作。任一步中断时先重新检查，避免重复部署。CLI 无法模拟真实微信身份，身份注入、权限、函数响应和两台设备的恢复行为需要按 [P3 验收清单](24-P3验收.md) 核验。
+
 ## 中断、重试与回滚
 
 - 切换前失败可能遗留未引用图片。核对后重新生成计划并重试。同一键内容有冲突时，请另起图片版本，禁止覆盖。

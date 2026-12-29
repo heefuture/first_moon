@@ -157,4 +157,4 @@ async function openStore(options){
   }
   return {migration,run,close,read:fn=>transaction(pool,false,fn)}
 }
-module.exports={openStore}
+module.exports={openStore,developmentPool}

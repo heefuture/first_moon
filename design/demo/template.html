@@ -7,7 +7,7 @@
 html{font-size:min(13.333333vw,56px);min-height:100%;background:radial-gradient(ellipse at 50% 15%,#fff8f2,#faebdf)}
 body{margin:0 auto;max-width:7.5rem;background:#ffdfcf;box-shadow:0 0 1rem #8f543119}
 body.open{overflow:hidden}
-button,input{font-family:inherit}
+button,input,textarea{font-family:inherit}
 button:enabled,[data-tap]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:enabled:hover,.option:hover{filter:brightness(.976)}
 img{object-fit:contain;pointer-events:none}
@@ -49,6 +49,7 @@ function escapeText(s){
 }
 function element(tag,a,inner){
   if(tag==='block')return inner
+  if(tag==='textarea'){inner=escapeText(a.value);delete a.value}
   if(tag==='picker'){
     return '<label class="mineField">开始日期<input type="date" max="'+escapeText(a.end)+'" value="'+escapeText(a.value)+'" data-change="'+escapeText(a.bindchange)+'"></label>'
   }
@@ -182,11 +183,13 @@ app.addEventListener('input',e=>{
 app.addEventListener('change',e=>invoke(e.target,e.target.dataset.change,e.target.type==='checkbox'?e.target.checked:e.target.value))
 app.addEventListener('error',e=>invoke(e.target,e.target.dataset.error),true)
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&controller.data.sheet)controller.close()
+  if(e.key==='Escape'&&controller.data.sheet)controller.data.sheet==='record'?controller.journalBack():controller.close()
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click()}
 })
 controller.onLoad()
 controller.onShow()
 if(location.hash==='#mine')controller.settings()
+if(location.hash==='#family'&&controller.data.familyAvailable)controller.showMine('household')
+if(location.hash==='#record')controller.record()
 if(['#lunch','#dinner','#breakfast','#snack'].includes(location.hash))controller.swap({currentTarget:{dataset:{slot:location.hash.slice(1)}}})
 </script></body></html>

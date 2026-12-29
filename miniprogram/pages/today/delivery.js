@@ -47,7 +47,10 @@ const methods={
       if(changed||wasOffline)images.setCatalog(items)
       this.setData({ready:true,offline:false,catalogError:false,checking:false,
         versionLabel:head.releaseId+' · '+head.total+' 道',catalogNote:'已核对最新版本'})
-      if(changed)this.refresh()
+      if(changed){
+        this.refresh()
+        if(this.data.sheet==='record')this.refreshJournal()
+      }
       else if(wasOffline)this.redrawArt()
       clearTimeout(this.leaseTimer)
       this.leaseTimer=setTimeout(()=>{
@@ -76,11 +79,12 @@ const methods={
     this.plan=this.previewPlan=this.working=this.original=this.substitutes=this.recipes=this.pool=null
     this.selected=[]
     this.seq++
-    this.setData({ready:false,offline:false,sheet:this.data.sheet==='settings'?'settings':'',busy:false,
+    this.setData({ready:false,offline:false,sheet:['settings','record'].includes(this.data.sheet)?this.data.sheet:'',busy:false,
       versionLabel:'待核对',rows:[],detailMeals:[],detailMeal:null,detailTabs:[],detailArt:'',pairs:[],
       courseRows:[],options:[],replacements:[],recordRows:[],currentDish:'',tasks:[],needs:[],timingNotes:[],
       structureText:'',perPerson:'',catalogError:!this.data.checking,
       catalogNote:this.data.checking?'正在核对菜谱版本…':'菜谱已到期，请联网核对'})
+    if(this.data.sheet==='record')this.refreshJournal()
   },
   canRead(){
     return !remote||!!(this.directory&&this.directory.client.current()&&this.data.ready&&this.visibleItems)

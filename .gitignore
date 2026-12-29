@@ -28,6 +28,7 @@
 !/docs/22-PostgreSQL.md
 !/docs/23-发布同步.md
 !/docs/23-CloudBase命令.md
+!/docs/24-P3验收.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

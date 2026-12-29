@@ -1,5 +1,6 @@
 @import "./cards.wxss";
 @import "./mine.wxss";
+@import "./journal.wxss";
 page{background:#fff7ef}
 button{display:block;margin:0;padding:0;border:0;background:transparent;text-align:inherit;font-size:inherit;color:inherit;line-height:inherit;border-radius:0}
 button::after{border:0}

@@ -16,6 +16,8 @@ const binDir=path.resolve(__dirname,'../output/cli-p37/node_modules/@cloudbase/c
 const fn='moonCatalog',prefix='cloudfunctions/'+fn+'/'
 const runtime='Nodejs24.11'
 const codeFiles=['index.js','dispatch.js','contract.js','package.json','target.json']
+const privateFn='moonHousehold'
+const privateFiles=['index.js','contract.js','dictionary.json','package.json','target.json']
 const offline={env:'moon-offline-preview',bucket:'preview-bucket',appid:'wx0000000000000000'}
 const hash=v=>createHash('sha256').update(v).digest('hex')
 class DeployError extends Error{}
@@ -41,9 +43,13 @@ function plan(snapshot,files,settings){
   const images=new Map(bundle.images.map(({key,sha256})=>[key,sha256]))
   check(equal([...images.keys()],JSON.parse(files['data/images.json'])),'图片清单与版本不一致')
   const source=codeFiles.map(k=>[k,hash(files[prefix+k])])
+  const privateDir='cloudfunctions/'+privateFn+'/'
+  const privateTarget=JSON.parse(files[privateDir+'target.json'])
+  check(equal(privateTarget,{env:settings.env,appid:settings.appid}),'家庭档案构建目标不一致')
+  const privateSource=privateFiles.map(k=>[k,hash(files[privateDir+k])])
   const summary={...settings,release:release.releaseId,visible:release.items.length,state:release.state,
-    pictures:images.size,fn,runtime,cliVersion,previewOnly:settings.env===offline.env}
-  const fingerprint=hash(JSON.stringify([summary,hash(sql),source,[...images]]))
+    pictures:images.size,fn,privateFn,runtime,cliVersion,previewOnly:settings.env===offline.env}
+  const fingerprint=hash(JSON.stringify([summary,hash(sql),source,[...images],privateSource,hash(files['data/household.sql'])]))
   return {summary:{...summary,fingerprint},release,files,images,sql}
 }
 
@@ -82,7 +88,7 @@ async function execute(args,bundle,{run=cli,recheck}={}){
     check(args.length<=1,'用法 node scripts/cloudbase-deploy.cjs plan')
     return {...summary,action,remote:false}
   }
-  check(['check','function','publish','verify'].includes(action)&&!previewOnly&&args.length===5&&
+  check(['check','function','publish','verify','family-db','family-function','family-check'].includes(action)&&!previewOnly&&args.length===5&&
     flag==='--test-env'&&env===id&&option==='--confirm'&&confirmation===fingerprint,
     '仅限指定的独立测试环境，请先执行 plan 并确认目标与最新指纹')
   check(typeof recheck==='function','缺少本地目录复核')
@@ -131,27 +137,55 @@ async function execute(args,bundle,{run=cli,recheck}={}){
     await invoke(request)
   }
   try{
+    const family=action.startsWith('family-')
+    const name=family?privateFn:fn
     fs.writeFileSync(path.join(cwd,'cloudbaserc.json'),JSON.stringify({envId:env,functionRoot:'./cloudfunctions',
-      functions:[{name:fn,runtime,handler:'index.main',installDependency:true}]}))
+      functions:[{name,runtime,handler:'index.main',installDependency:true}]}))
     const state=await query("SELECT id, COALESCE(obj_description(to_regclass('public.moon_catalog_test_v3'),'pg_class'), CASE WHEN to_regclass('public.moon_catalog_test_v3') IS NULL THEN 'new' ELSE 'unknown' END) FROM storage.buckets WHERE id='"+bucket+"'")
     check(state.length===1&&state[0][0]===bucket,'未找到目标 PG 存储桶')
     check(['new','first-moon:test:catalog:v3'].includes(state[0][1]),'已有同名表不属于当前项目')
-    const existing=(await functions()).find(item=>item.FunctionName===fn)
+    const existing=(await functions()).find(item=>item.FunctionName===name)
+    if(family){
+      // Never read a household record in a deployment command. Only inspect
+      // schema ownership markers. The private migration is separate from publish.
+      const markers=async()=>{
+        const result=await query("SELECT CASE WHEN to_regnamespace('moon_household') IS NULL AND "+
+          "to_regprocedure('public.moon_household_v1(text,text,bigint,jsonb)') IS NULL THEN 'new' "+
+          "WHEN obj_description(to_regnamespace('moon_household'),'pg_namespace')='first-moon:test:household:v1' AND "+
+          "obj_description(to_regclass('moon_household.accounts'),'pg_class')='first-moon:test:household:v1' AND "+
+          "obj_description(to_regprocedure('public.moon_household_v1(text,text,bigint,jsonb)'),'pg_proc')='first-moon:test:household:v1' "+
+          "THEN 'owned' ELSE 'unknown' END")
+        check(result.length===1&&['new','owned'].includes(result[0][0]),'家庭档案数据库存在同名资源或结构不完整')
+        return result[0][0]==='owned'
+      }
+      const installed=await markers()
+      if(action==='family-check')return {...summary,action,installed,functionExists:!!existing}
+      if(action==='family-db'){
+        step='新建家庭档案表与访问函数'
+        check(!installed,'已存在家庭档案表，不重复安装')
+        await current()
+        await query(files['data/household.sql'])
+        check(await markers(),'未确认档案表创建成功')
+        return {...summary,action,installed:true}
+      }
+      check(installed,'请先安装家庭档案表')
+    }
     const tableExists=state[0][1]!=='new'
     const latest=tableExists?await query("SELECT snapshot->>'generation' FROM public.moon_catalog_test_v3 WHERE id='active'"):[]
     const generation=latest.length?Number(latest[0][0]):0
     check(Number.isSafeInteger(generation)&&generation>=0,'目标代次异常')
     if(action==='check')return {...summary,action,functionExists:!!existing,tableExists,generation}
-    if(action==='function'){
+    if(action==='function'||action==='family-function'){
       step='新建事件云函数'
       check(!existing,'已存在同名函数，脚本不会覆盖')
       await current()
-      fs.mkdirSync(path.join(cwd,prefix),{recursive:true})
-      for(const name of codeFiles)fs.writeFileSync(path.join(cwd,prefix,name),files[prefix+name],{flag:'wx'})
-      const result=await call(['function','deploy',fn])
-      check(result.success&&result.results?.length===1&&result.results[0].name===fn&&result.results[0].action==='create'&&
-        result.results[0].status==='success'&&(await functions()).some(item=>item.FunctionName===fn),'未确认新函数部署成功')
-      return {...summary,action,created:true}
+      const dir='cloudfunctions/'+name+'/'
+      fs.mkdirSync(path.join(cwd,dir),{recursive:true})
+      for(const file of family?privateFiles:codeFiles)fs.writeFileSync(path.join(cwd,dir,file),files[dir+file],{flag:'wx'})
+      const result=await call(['function','deploy',name])
+      check(result.success&&result.results?.length===1&&result.results[0].name===name&&result.results[0].action==='create'&&
+        result.results[0].status==='success'&&(await functions()).some(item=>item.FunctionName===name),'未确认新函数部署成功')
+      return {...summary,action,created:true,functionName:name}
     }
     check(existing&&(!existing.Type||existing.Type==='Event'),'缺少测试事件函数，请先单独部署函数')
     check(generation<=release.generation,'远端目录已更新，请核对代次')

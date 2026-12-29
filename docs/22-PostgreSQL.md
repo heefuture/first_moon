@@ -1,6 +1,6 @@
 # P3.6 · PostgreSQL 开发与部署
 
-运营后台以 PostgreSQL 为唯一写入库。原 P3.5 SQLite 和 P3.4 版本文件只用于首次迁移。小程序继续在设备端配餐，云函数通过 CloudBase 的原生 PG 接口读取一份已经发布的测试目录。当前没有连接微信云端。
+运营后台以 PostgreSQL 为唯一写入库。原 P3.5 SQLite 和 P3.4 版本文件只用于首次迁移。小程序继续在设备端配餐，云函数通过 CloudBase 的原生 PG 接口读取一份已经发布的测试目录。当前没有连接微信云端。`npm run db:migrate` 还会校验[家庭档案的独立表与访问函数](../database/003-household.sql)，不改变运营库的结构版本号。联调方式见 [P3 开发验收](24-P3验收.md)。
 
 ## 启动与停止
 
@@ -50,7 +50,7 @@ npm start
 ### 导出与发布顺序
 
 1. 先在工作区完成审核与发布。测试目录仍包含未审的初始试做稿，仅供联调。用 `node scripts/cloud-project.cjs local` 生成离线测试工程。两种模式的完整打包都需要内部图稿。
-2. 获取测试小程序 AppID、PG 环境 ID、云存储桶标识，在本机设置 `WX_TEST_APPID`、`WX_TEST_ENV`、`WX_TEST_BUCKET`。执行 `node scripts/cloud-project.cjs database` 仅导出文件，无任何上传或部署动作。目录为 `output/初月-P3.6-database-menu-rN/`，冲突时设置不同的 `MOON_BUILD_SUFFIX`。
+2. 获取测试小程序 AppID、PG 环境 ID、云存储桶标识，在本机设置 `WX_TEST_APPID`、`WX_TEST_ENV`、`WX_TEST_BUCKET`。执行 `node scripts/cloud-project.cjs database` 仅导出文件，无任何上传或部署动作。目录为 `output/初月-P3-database-menu-rN/`，冲突时设置不同的 `MOON_BUILD_SUFFIX`。
 3. 在指定测试环境核对存储桶权限。按 `data/images.json` 上传 `storage/moon-test/` 下的新版本图片，保持文件路径和旧版内容不变。
 4. 在该 PG 测试环境的 SQL 编辑器中核对并整体执行 `data/active.sql`。只发布 `public.moon_catalog_test_v3` 表中 `id='active'` 的 `snapshot` 字段。目录不含内部签核、备注、被撤回条目正文。暂停时条目为空。SQL 按表标记检查归属，拒绝更旧代次、同代次不同内容和撤回清单回退。回滚在后台生成新代次后重新导出。不要把运营库建表脚本或本机数据库备份上传到小程序。
 5. 部署导出目录内的事件云函数 `cloudfunctions/moonCatalog`，安装其固定依赖。云函数使用 `@cloudbase/node-sdk` 的 `rdb()`，无需客户端数据库口令或文档型数据库插件。V1 使用运行角色临时凭据，V2 在云函数控制台的「API Key 设置」中绑定本环境的服务端 Key。由平台注入，禁止写入仓库、提交聊天或传给小程序。[V1 环境授权](https://docs.cloudbase.net/cloud-function/resource-integration/cloudbase) · [V2 环境变量](https://docs.cloudbase.net/cloud-function/v2/env-vars)

@@ -4,10 +4,16 @@
   <view wx:if="{{catalogError}}" class="small">你的家庭设置仍然保留</view>
   <button wx:if="{{catalogError}}" class="d-btn" bindtap="loadCatalog">重新获取菜谱</button>
   <button class="link" bindtap="settings">查看我的设置 ›</button>
+  <button class="link" bindtap="record">我的记录 ›</button>
 </view>
-<view wx:if="{{ready && reviewRequired}}" class="home d-sheet">
+<view wx:if="{{ready && archiveError}}" class="home d-sheet">
+  <view>打卡档案无法完整读取。已暂停保存和同步，原记录仍在本机。请先尝试重新打开小程序。</view>
+  <button class="link" bindtap="discardBrokenArchive">清除损坏的本机档案</button>
+</view>
+<view wx:if="{{ready && reviewRequired && !archiveError}}" class="home d-sheet">
   <view>本机设置未能完整读取，请核对饮食忌口。确认前暂停推荐。</view>
   <button class="d-btn" bindtap="reviewExclusions">核对忌口</button>
+  <button class="link" bindtap="record">我的记录 ›</button>
 </view>
 <view wx:if="{{ready && !reviewRequired}}" class="home">
   <view class="mast">
@@ -50,7 +56,8 @@
   </view>
 </view>
 <block wx:if="{{sheet==='settings'}}"><include src="./mine.wxml"/></block>
-<block wx:if="{{sheet && sheet!=='settings'}}">
+<block wx:if="{{sheet==='record'}}"><include src="./journal.wxml"/></block>
+<block wx:if="{{sheet && sheet!=='settings' && sheet!=='record'}}">
   <view class="d-mask" bindtap="close"></view>
   <view class="d-modal {{sheet==='set'||sheet==='course'?'setSheet':sheet==='detail'?'recipeSheet':''}}">
     <view wx:if="{{sheet!=='detail'}}" class="grip"></view>
@@ -230,13 +237,6 @@
       <view class="recipeFoot">
         <button class="d-btn" bindtap="copy"><image class="copyMark" src="/assets/icons/copy-white.png"/>{{detailMeals.length>1?'复制整餐做法给家人':'复制做法给家人'}}</button>
       </view>
-    </block>
-    <block wx:if="{{sheet==='record'}}">
-      <view class="sub">{{dateLabel}}选定的菜</view>
-      <view wx:for="{{recordRows}}" wx:key="slot" class="step">{{item.label}}　{{item.titles}}</view>
-      <view wx:if="{{!recordRows.length}}" class="small">尚未选定菜谱，点首页餐次即可选菜。</view>
-      <view class="group">{{dayDone?'今天已打卡':'今天还未打卡'}}</view><view class="small">打卡和照片仅本次试用可见。</view>
-      <button wx:if="{{photoUrl}}" class="link" bindtap="photo">查看照片 ›</button>
     </block>
     <block wx:if="{{sheet==='photo'}}">
       <image src="{{photoUrl}}" mode="aspectFit" class="photo"/>

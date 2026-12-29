@@ -2,6 +2,9 @@
 // Local-only operator desk. No user-controlled filenames, remote calls or cloud SDK.
 const fs=require('node:fs')
 const http=require('node:http')
+const {randomBytes}=require('node:crypto')
+const {createHandler}=require('../cloudfunctions/moonHousehold')
+const {install,createStore}=require('./household-pg.cjs')
 const path=require('node:path')
 const {once}=require('node:events')
 const {createDesk}=require('./ops-service.cjs')
@@ -15,7 +18,7 @@ const files=new Map([
   ['/style.css',['style.css','text/css']],
   ['/app.js',['app.js','text/javascript']]
 ])
-const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog']
+const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog','/api/household']
 const images=['image/png','image/jpeg','image/webp','application/octet-stream']
 const placeholder='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'+
   '<rect width="120" height="120" rx="24" fill="#fff1e6"/><circle cx="60" cy="60" r="43" fill="#fffaf5"/>'+
@@ -46,6 +49,12 @@ function mockCloud(){
   return {
     init(){},
     async callFunction({name,data}){
+      if(name==='moonHousehold'){
+        const response=await fetch('/api/household'+location.search,{method:'POST',
+          headers:{'Content-Type':'application/json','X-Moon-Desk':'1'},body:JSON.stringify(data)})
+        if(!response.ok)throw Error('UNAVAILABLE')
+        return {result:await response.json()}
+      }
       if(name!=='moonCatalog')throw Error('INVALID_FUNCTION')
       return {result:await local.transport(data)}
     },
@@ -55,11 +64,28 @@ function mockCloud(){
     }
   }
 }
-function today(lab,sim){
-  const mock=sim?"module.exports={mode:'database',env:'moon-sim',bucket:'bucket'}":'module.exports=('+localCatalog.toString()+')()'
-  const link='<a class="deskBack" href="/'+(lab?'?lab=1':'')+'">← 返回'+(lab?'演练区':'运营后台')+(sim?' · 模拟端下发':' · 本机预览')+'</a>'
-  const style='.deskBack{display:block;color:#91462d;text-align:center;background:#fff3e9;padding:7px 12px;font:14px/1.5 sans-serif;text-decoration:none}'+
-    '@media(min-width:820px){.deskBack{position:fixed;left:20px;top:20px;border-radius:24px}}'
+function simulatedStorage(){
+  const params=new URLSearchParams(location.search)
+  // The second view shares the browser's simulated account but has no access
+  // to device one's settings via the WeChat storage adapter.
+  const prefix=['moon-preview',params.get('lab')==='1'?'lab':'work',params.get('device')==='2'?2:1,''].join('.')
+  const memory=new Map()
+  const personal=k=>k==='firstMoon.meals.v1'
+  wx.getStorageSync=k=>personal(k)?JSON.parse(localStorage.getItem(prefix+k)||'null'):memory.get(k)
+  wx.setStorageSync=(k,v)=>personal(k)?localStorage.setItem(prefix+k,JSON.stringify(v)):memory.set(k,JSON.parse(JSON.stringify(v)))
+  wx.removeStorageSync=k=>personal(k)?localStorage.removeItem(prefix+k):memory.delete(k)
+  wx.onNetworkStatusChange=fn=>window.addEventListener('online',()=>fn({isConnected:true}))
+}
+function today(lab,sim,deviceTwo=false){
+  const mock=sim?"module.exports={mode:'database',env:'moon-sim',bucket:'bucket',household:true,simulated:true}":'module.exports=('+localCatalog.toString()+')()'
+  const other=deviceTwo?'1':'2'
+  const device=sim?'<a class="deskBack" target="_blank" rel="noopener" href="/today?target=sim&lab='+
+    (lab?'1':'0')+'&device='+other+'#family">打开模拟设备 '+other+' ↗</a>':''
+  const link='<nav class="deskLinks"><a class="deskBack" href="/'+(lab?'?lab=1':'')+'">← 返回'+(lab?'演练区':'运营后台')+
+    (sim?' · 设备 '+(deviceTwo?'2':'1'):' · 临时预览')+'</a>'+device+'</nav>'
+  const style='.deskLinks{display:flex;justify-content:center;background:#fff3e9}'+
+    '.deskBack{display:block;color:#91462d;text-align:center;padding:7px 8px;font:13px/1.5 sans-serif;text-decoration:none}'+
+    '@media(min-width:820px){.deskLinks{position:fixed;left:16px;top:20px;flex-direction:column;border-radius:20px}}'
   return render({optionalArt:true,mock})
     .replace('</style>',style+'</style>').replace('<body>','<body>'+link)
     .replace('controller.onLoad()',[
@@ -68,7 +94,7 @@ function today(lab,sim){
       'wx.setStorageSync=(k,v)=>memory.set(k,JSON.parse(JSON.stringify(v)))',
       'wx.removeStorageSync=k=>memory.delete(k)',
       'wx.request=wx.getFuzzyLocation=o=>o.fail({})',
-      sim?localCatalog.toString()+'\nwx.cloud=('+mockCloud.toString()+')()':'',
+      sim?localCatalog.toString()+'\nwx.cloud=('+mockCloud.toString()+')()\n;('+simulatedStorage.toString()+')()':'',
       'controller.onLoad()'
     ].join('\n'))
 }
@@ -137,6 +163,7 @@ async function body(req,upload){
 async function listen({port=38635,base,pool}={}){
   if(!Number.isInteger(port)||port<0||port>65535)throw Error('请指定有效的本机端口')
   const desks=new Map()
+  let familyDb=pool,installed
   let host
   const server=http.createServer(async(req,res)=>{
     const sep=req.url.indexOf('?')
@@ -166,7 +193,7 @@ async function listen({port=38635,base,pool}={}){
           const [file,type]=files.get(route)
           return send(res,type+'; charset=utf-8',fs.readFileSync(path.join(root,'workshop','ops',file)))
         }
-        if(route==='/today')return send(res,'text/html; charset=utf-8',today(lab,sim))
+        if(route==='/today')return send(res,'text/html; charset=utf-8',today(lab,sim,params.get('device')==='2'))
         const asset=/^\/(spot|art)\/([a-z0-9][a-z0-9-]{0,63})$/.exec(route)
         if(asset){
           const key=asset[2]
@@ -194,6 +221,23 @@ async function listen({port=38635,base,pool}={}){
       if(!origin||req.headers['x-moon-desk']!=='1')reject(403,'仅允许本机后台提交')
       if(!endpoints.includes(route))reject(404,'接口不存在')
       const input=await body(req,route==='/api/upload')
+      if(route==='/api/household'){
+        if(!sim)reject(404,'家庭同步只在模拟端启用')
+        // A random HttpOnly session stands in for WeChat identity. The simulated
+        // device number, query string and request data never select an owner.
+        const name='moon_sim_'+port
+        let session=(req.headers.cookie||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
+        if(!/^[a-f0-9]{64}$/.test(session||'')){
+          if(input.op!=='read')return json(res,{error:'UNAUTHORIZED'})
+          session=randomBytes(32).toString('hex')
+          res.setHeader('Set-Cookie',name+'='+session+'; Path=/api/household; HttpOnly; SameSite=Strict; Max-Age=2592000')
+        }
+        if(!familyDb)familyDb=require('./pg-store.cjs').developmentPool()
+        if(!installed)installed=install(familyDb).catch(e=>{installed=null;throw e})
+        await installed
+        const handler=createHandler({identity:()=>['sim',lab?'lab':'work',session].join(':'),store:createStore(familyDb)})
+        return json(res,await handler(input))
+      }
       if(route==='/api/upload')return json(res,await (await desk()).art.put(input))
       if(route==='/api/catalog'){
         const source=await desk()
@@ -213,6 +257,7 @@ async function listen({port=38635,base,pool}={}){
     }
   })
   server.once('close',()=>{
+    if(familyDb&&!pool)familyDb.end().catch(()=>{})
     for(const pending of desks.values())pending.then(d=>d.close()).catch(()=>{})
   })
   server.listen(port,address)

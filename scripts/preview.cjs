@@ -21,12 +21,12 @@ function render({optionalArt=false,mock=''}={}){
   const source=Array.from(graph,([id,js])=>
     'modules['+JSON.stringify(id)+']=((module)=>{\n'+js+'\nreturn module.exports\n})({exports:{}})'
   ).join(';\n')
-  const sheet=page('index.wxml').replace('<include src="./cards.wxml"/>',page('cards.wxml')).replace('<include src="./mine.wxml"/>',page('mine.wxml'))
+  const sheet=page('index.wxml').replace(/<include src="\.\/(cards|mine|journal)\.wxml"\/>/g,(_,name)=>page(name+'.wxml'))
   const {compile}=require('./wxml.cjs')
-  const css=[read('miniprogram/styles/d.wxss'),page('cards.wxss'),page('mine.wxss'),page('index.wxss')].join('\n')
+  const css=[read('miniprogram/styles/d.wxss'),page('cards.wxss'),page('mine.wxss'),page('journal.wxss'),page('index.wxss')].join('\n')
     .replace(/@import[^;]+;/g,'').replace(/^page\s*\{/gm,'body{').replace(/([\d.]+)rpx/g,(_,v)=>Number(v)/100+'rem')
   const assets={}
-  for(const id of ['portraits/home','portraits/reading',...'logo today today-on records mine mine-on forward sun sunrise swap moon back copy-white clock'.split(' ').map(i=>'icons/'+i),
+  for(const id of ['portraits/home','portraits/reading',...'logo today today-on records records-on mine mine-on forward sun sunrise swap moon back copy-white clock'.split(' ').map(i=>'icons/'+i),
     ...'calendar camera tea tomato pan bowl branch flowers moon diary lock'.split(' ').map(i=>'spot/'+i)]){
     const url='/assets/'+id+'.png'
     if(optionalArt&&!fs.existsSync('miniprogram'+url))continue

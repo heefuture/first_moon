@@ -1,0 +1,70 @@
+.d-modal.journalSheet{background:#ffdfd0;color:#43281d}
+.journalSheet .journalBody{padding:0 6rpx;background:linear-gradient(#ffdfd0,#fff9f5 500rpx);display:flex;flex-direction:column}
+.journalNav,.journalMonth,.journalRow,.journalKey,.journalMarks,.journalMealTitle,.journalMeal{display:flex;align-items:center}
+.journalNav,.journalRow{justify-content:space-between}
+.journalNav{flex:none;height:92rpx;padding:0 28rpx}
+.journalJump,.journalAction,.journalSecondary,.journalEnter{color:#ac371a;font-size:28rpx;font-weight:500;line-height:80rpx}
+.journalJump{padding:0 9rpx}
+.journalHero{flex:none;position:relative;padding:8rpx 0 0 40rpx;height:191rpx;overflow:hidden}
+.journalTitle,.journalDay,.journalMonthName,.journalMealTitle,.journalGroup{font-family:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif;font-weight:700}
+.journalTitle,.journalHint{position:relative}
+.journalTitle{font-size:56rpx;line-height:1.55;letter-spacing:2rpx}
+.journalHint,.journalQuiet,.journalKey,.journalRange,.journalCount{color:#78594a;font-size:25rpx}
+.journalHint{margin-top:4rpx}
+.journalArt,.journalBranch,.journalBloom,.journalSun{position:absolute}
+.journalArt{right:48rpx;top:-24rpx;width:246rpx;height:198rpx}
+.journalBranch{right:179rpx;top:-8rpx;width:159rpx;height:130rpx;transform:rotate(-18deg)}
+.journalBloom{right:-38rpx;top:6rpx;width:168rpx;height:170rpx;transform:rotate(24deg)}
+.journalSun{width:134rpx;height:134rpx;right:164rpx;top:0;border-radius:50%;background:linear-gradient(145deg,#ffc46ab8,#fff6db40)}
+.journalPaper{flex:1;position:relative;margin-top:-35rpx;background:#fffdfa;padding:15rpx 24rpx 56rpx;border:1px solid #fff;border-radius:48rpx 48rpx 0 0}
+.journalMonth{justify-content:center;position:relative}
+.journalMonth .journalJump{position:absolute;right:0;top:0;font-size:26rpx}
+.journalMonthName{font-size:36rpx;letter-spacing:1rpx;color:#b23b1d}
+.journalArrow{width:88rpx;line-height:80rpx;text-align:center;font-family:Georgia,serif;font-size:48rpx}
+.journalGrid{display:flex;flex-wrap:wrap}
+.journalCell,.journalWeek{width:14.2857%;text-align:center}
+.journalWeek{font-size:26rpx;line-height:58rpx;color:#78594a}
+.journalCell{display:flex;flex-direction:column;align-items:center;justify-content:center;height:82rpx;font-size:30rpx;font-weight:500}
+.journalNum{width:58rpx;line-height:58rpx;border-radius:50%}
+.journalCell.now .journalNum{color:#b63c21;font-weight:700;box-shadow:inset 0 0 0 2rpx #e08564}
+.journalCell.chosen .journalNum{background:linear-gradient(135deg,#e35a32,#bd361a);color:#fff;font-weight:700;box-shadow:0 5rpx 12rpx #ac38152a}
+.journalMarks{gap:7rpx;height:17rpx}
+.journalTick{width:14rpx;height:7rpx;border-left:4rpx solid #cb4823;border-bottom:4rpx solid #cb4823;border-radius:2rpx;transform:translateY(-3rpx) rotate(-45deg)}
+.journalDot{width:10rpx;height:10rpx;border-radius:50%;background:#63825c}
+.journalKey{justify-content:center;margin:13rpx 0 22rpx;font-size:24rpx}
+.journalKey .journalTick{margin-right:10rpx}
+.journalKey .journalDot{margin:0 10rpx 0 37rpx}
+.journalCard{padding:24rpx 26rpx 13rpx;border:1px solid #f6e2ce;border-radius:28rpx;background:linear-gradient(147deg,#fff0dc,#fff8f0 79%);text-align:left}
+.journalDay{font-size:32rpx;line-height:1.45}
+.journalBadge{flex:none;padding-left:8rpx;font-size:25rpx;font-weight:600;color:#aa3418}
+.journalControls{margin-top:9rpx;gap:8rpx;flex-wrap:wrap}
+.journalSecondary{color:#76513d;font-size:25rpx}
+.journalText,.journalInput{color:#43281d;font-size:30rpx;line-height:1.85;word-break:break-all;white-space:pre-wrap}
+.journalText{border-top:1px solid #eed8c3;margin-top:18rpx;padding-top:14rpx}
+.journalSheet .d-btn.journalMark,.journalSheet .d-btn.journalSave{width:auto;font-size:30rpx;min-height:80rpx;margin:7rpx 0 11rpx;padding:16rpx 48rpx}
+.journalLabel{margin:29rpx 0 13rpx;color:#78594a;font-size:27rpx}
+.journalInput{display:block;box-sizing:border-box;background:#fffefb;border-radius:22rpx;width:100%;height:245rpx;padding:14rpx 20rpx;border:1px solid #f0d6bf;resize:none;font-family:inherit;outline-color:#e86d45}
+.journalCount{text-align:right;margin:5rpx 4rpx 14rpx}
+.journalWarning{font-size:26rpx;color:#a3391d;padding-bottom:18rpx}
+.journalQuiet{line-height:1.7}
+.journalCard .journalQuiet{margin:14rpx 0}
+.journalMealTitle{font-size:34rpx;margin:25rpx 0 10rpx}
+.journalBowl{width:81rpx;height:76rpx;margin-right:10rpx}
+.journalRange{margin-left:auto;font-family:-apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif;font-weight:400}
+.journalMeal{border-top:1px solid #f0dfd3;padding:22rpx 0;align-items:flex-start;line-height:1.75}
+.journalIcon{width:36rpx;height:36rpx;margin:8rpx 13rpx 0 7rpx}
+.journalSlot{font-weight:500;font-size:29rpx}
+.journalChoices{flex:1;min-width:0;margin-left:28rpx;font-size:28rpx;word-break:break-all}
+.journalNote{width:100%;margin-bottom:23rpx;padding-bottom:28rpx;box-sizing:border-box}
+.journalEnter{line-height:1.5;font-size:26rpx}
+.journalGroup{color:#b63c21;margin:24rpx 0;font-size:36rpx}
+.journalBlank{padding:66rpx 0;text-align:center}
+.journalBlank .journalAction{margin:22rpx auto}
+.journalTea{width:260rpx;height:220rpx;margin-bottom:27rpx}
+@media(max-height:665px){
+  .journalHero{height:155rpx}
+  .journalTitle{font-size:47rpx}
+  .journalArt{width:207rpx;height:160rpx}
+  .journalCell{height:75rpx}
+  .journalNav{height:82rpx}
+}

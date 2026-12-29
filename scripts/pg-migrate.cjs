@@ -2,6 +2,9 @@
 const {createDesk}=require('./ops-service.cjs')
 
 async function migrate(){
+  const pool=require('./pg-store.cjs').developmentPool()
+  try{await require('./household-pg.cjs').install(pool)}finally{await pool.end()}
+  console.log('家庭档案 · 已核对独立表和访问函数')
   for(const lab of [false,true]){
     const desk=await createDesk({lab})
     try{

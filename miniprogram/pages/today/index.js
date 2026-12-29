@@ -16,7 +16,8 @@ for(const meal of catalog){
   const key=pictureKey(meal)
   if(key)thumbnails[key]='/plates/'+key+'.png'
 }
-const CACHE='firstMoon.meals.v1'
+const {methods:family,CACHE,trimHistory}=require('./household')
+const {methods:journal}=require('./journal')
 // Keep new ingredients visible even when they have not been grouped yet.
 const foodGroups=[
   {title:'肉蛋鱼与奶豆',icon:'set-meat-tomato-egg',names:['鸡蛋','鸡肉','牛肉','猪肉','奶类','大豆','鱼类','虾类','鲜豌豆','红扁豆']},
@@ -38,7 +39,7 @@ function timeSlot(now){
   return h<10?'breakfast':h<15?'lunch':'dinner'
 }
 Page({
-  ...methods,
+  ...methods,...family,...journal,
   data:{
     remote,checking:false,offline:false,versionLabel:remote?'待核对':'本机试用版',catalogNote:'正在核对菜谱版本…',
     today:'',day:0,stage:'',trial,ready:trial,catalogError:false,rows:[],sheet:'',quick:false,start:'',saved:false,
@@ -46,7 +47,8 @@ Page({
     filters:[],options:[],detailMeals:[],remember:false,week:[],photoUrl:''
   },
   onLoad(){
-    this.done={}
+    this.entries={}
+    let stored
     this.directorySeq=0
     this.menu=remote?null:menu
     this.broken=new Set()
@@ -55,7 +57,7 @@ Page({
     this.preserved={}
     this.active=timeSlot(Date.now())
     try{
-      const stored=wx.getStorageSync(CACHE)
+      stored=wx.getStorageSync(CACHE)
       if(stored && Array.isArray(stored.exclude) && Array.isArray(stored.prefer) && stored.choices){
         const missing=new Set()
         const onMissing=d=>{if(d>=dateAt()&&d<=shiftDate(dateAt(),7))missing.add(d.slice(5))}
@@ -68,6 +70,7 @@ Page({
         this.setData({saved:true})
       }else if(stored)this.setData({reviewRequired:true})
     }catch(_){this.setData({reviewRequired:true})}
+    this.openHousehold(stored)
     if(trial)this.refresh()
     else return this.loadCatalog()
   },
@@ -83,6 +86,7 @@ Page({
   onShow(){
     if(!this.profile)return
     if(this.hidden&&remote&&!this.data.checking)this.syncDirectory()
+    if(this.hidden)this.queueHousehold(true)
     this.hidden=false
     this.checkTime()
     if(!this.timer)this.timer=setInterval(()=>{
@@ -96,6 +100,7 @@ Page({
     this.seq++
     this.directorySeq++
     this.unloaded=true
+    this.closeHousehold()
     clearTimeout(this.leaseTimer)
     if(this.directory){this.directory.client.cancel();this.directory.images.dispose()}
   },
@@ -109,8 +114,10 @@ Page({
       if(expired || rollover)this.live=null
       if(rollover){this.date=null; this.active=timeSlot(Date.now())}
       const editing=this.data.sheet==='settings'
-      this.setData({sheet:editing?'settings':'',busy:false,status:''})
+      const journal=this.data.sheet==='record'
+      this.setData({sheet:editing?'settings':journal?'record':'',busy:false,status:''})
       this.refresh()
+      if(journal)this.refreshJournal()
       if(editing&&rollover){
         const start=this.profile.start
         this.setData({mineDay:start&&start<=dateAt()?dayOf(start,dateAt()):0})
@@ -131,8 +138,7 @@ Page({
       }
       this.profile.versions=versions
     }
-    if(!this.data.saved)return
-    try{wx.setStorageSync(CACHE,this.profile)}catch(_){message('保存失败，请下次重新核对忌口')}
+    this.saveArchive()
   },
   refresh(){
     if(this.data.reviewRequired)return
@@ -141,9 +147,7 @@ Page({
     const date=this.date||today,p=this.profile
     let day=0
     try{day=p.start>date?0:dayOf(p.start,date)}catch(_){p.start='';message('请重新选择月子开始日')}
-    for(const d of Object.keys(p.choices)){
-      if(d<shiftDate(today,-3)||d>shiftDate(today,7))delete p.choices[d]
-    }
+    trimHistory(p)
     if(!weather.validWeather(this.live))this.live=null
     this.ctx=this.menu.context(p,date,day,date===today?this.live:null)
     const kept=this.preserved[date]
@@ -167,7 +171,7 @@ Page({
       weatherText:this.live?city+'  '+Math.round(this.live.temp)+'℃':city||'选择城市',
       cityInfo:this.live?'当前城市 · '+city+'　天气数据来自 Open-Meteo':city?'天气暂不可用，已按其他条件推荐':'',
       dateLabel:date===today?'今天':date===next?'明天':Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日',
-      canChange:date>=today,dayDone:!!this.done[today]})
+      canChange:date>=today,dayDone:!!this.entries[today]})
     this.render(rows)
     this.persist()
   },
@@ -198,19 +202,6 @@ Page({
   },
   jump(){this.selectDate({currentTarget:{dataset:{date:this.data.date===dateAt()?dateAt(Date.now(),1):dateAt()}}})},
   today(){this.selectDate({currentTarget:{dataset:{date:dateAt()}}})},
-  record(){
-    if(!this.canRead()){message("请先联网核对菜谱");return}
-    this.fromMine=this.data.sheet==='settings'
-    if(this.fromMine&&wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 今天吃什么'})
-    this.setData({sheet:'record',recordRows:this.data.rows.filter(r=>r.locked)
-      .map(r=>({slot:r.slot,label:r.label,titles:r.confirmed.join('、')}))})
-  },
-  checkin(){
-    const d=dateAt()
-    this.done[d]=!this.done[d]
-    this.setData({dayDone:this.done[d]})
-    message(this.done[d]?'今天已打卡 · 本次试用有效':'已取消打卡')
-  },
   photo(){
     if(this.data.photoUrl){this.setData({sheet:'photo'});return}
     wx.showModal({title:'记一张照片',content:'本次仅在设备内预览，退出后不保留，不会上传。',confirmText:'选照片',success:res=>{
@@ -244,6 +235,7 @@ Page({
         {key:'about',name:'关于初月',icon:'moon'}
       ]}
     ]
+    if(this.data.familyAvailable)groups[2].rows.splice(1,0,{key:'household',name:'家庭档案同步',icon:'branch',value:this.data.familyLabel})
     if(remote)groups[2].rows.unshift({key:'catalog',name:'菜谱版本',icon:'bowl',value:this.data.versionLabel})
     const selected=groups.reduce((all,g)=>all.concat(g.rows),[]).find(v=>v.key===panel)
     const mineDay=p.start&&p.start<=today?dayOf(p.start,today):0
@@ -259,7 +251,7 @@ Page({
     if(key==='quick'){
       this.draft.quick=!this.draft.quick
       this.save()
-    }else if(['start','kitchen','inventory','exclude','prefer','storage','privacy','about','catalog'].includes(key)){
+    }else if(['start','kitchen','inventory','exclude','prefer','storage','household','privacy','about','catalog'].includes(key)){
       this.showMine(key)
     }
   },
@@ -320,22 +312,29 @@ Page({
   confirmMine(){
     if(this.data.panel==='storage'&&this.data.saved&&!this.data.remember){
       const draft=this.draft
-      wx.showModal({title:'关闭本机保存？',content:'将清除本机保存的设置和已选餐单。本次使用仍保留日期与饮食偏好，餐单重新推荐。',confirmText:'关闭并清除',
+      wx.showModal({title:'关闭本机保存？',content:this.householdMeta?'将停止同步并清除本机全部档案、打卡和留言，保留远端记录。':'将清除本机保存的档案、打卡和留言。本次使用仍保留日期与饮食偏好。',confirmText:'关闭并清除',
         success:r=>{if(r.confirm&&this.data.sheet==='settings'&&this.draft===draft)this.save()}})
       return
     }
     this.save()
   },
   save(){
+    if(this.data.archiveError){message('请先核对损坏的本机档案');return}
     try{dayOf(this.draft.start,dateAt())}catch(e){message(e.message);return}
     if(!this.data.remember && this.data.saved){
-      try{wx.removeStorageSync(CACHE)}catch(_){message('本机记录清除失败，请重试');return}
+      const linked=!!this.householdMeta
+      if(!this.clearArchive())return
+      if(linked){
+        this.profile=menu.restore()
+        this.draft=createDraft(this.profile,items)
+        this.setData({journal:null,history:null,noteDraft:'',recordRows:[],photoUrl:''})
+      }
       this.profile.choices={}
       this.profile.feedback=[]
       this.preserved={}
     }
     if(this.data.remember && !this.data.saved){
-      try{wx.setStorageSync(CACHE,{...this.profile,...this.draft})}
+      try{wx.setStorageSync(CACHE,{...this.profile,...this.draft,entries:this.entries})}
       catch(_){message('无法开启本机保存，请重试');return}
     }
     Object.assign(this.profile,this.draft)

@@ -6,6 +6,21 @@
 .mineBack{display:flex;align-items:center;justify-content:center;color:#653a28;background:#fffaf2ed;border:1px solid #fffdf7;font-size:28rpx;font-weight:500;line-height:1;min-height:66rpx;padding:0 24rpx 0 10rpx;border-radius:52rpx;box-shadow:0 3rpx 14rpx #a74c2011;overflow:visible;position:relative}
 button.mineBack::after{position:absolute;content:"";top:-11rpx;left:-6rpx;bottom:-11rpx;right:-6rpx;width:auto;height:auto;transform:none;border:none}
 .mineArrow{height:40rpx;width:40rpx;margin-right:2rpx}
+.mineDetails.familyCard{background:linear-gradient(155deg,#fffaf0,#fff);margin-bottom:22rpx}
+.familyCard .mineHelp{margin-top:14rpx}
+.familyCompare{font-size:26rpx;line-height:1.65;background:#fff3e9;padding:19rpx 24rpx;margin-top:18rpx;border-radius:22rpx;color:#71513f;overflow-wrap:anywhere}
+.familySide{font-weight:bold;color:#a7391c;font-size:29rpx}
+.familyLast{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#87573d}
+.familyHead,.familyManage{display:flex;align-items:center;justify-content:space-between}
+.familyTitle{font-size:32rpx;font-weight:650;color:#503320}
+.familyFlag{padding:8rpx 19rpx;border-radius:40rpx;background:#fff0dd;color:#a3431d;font-size:24rpx}
+.familyOkay{background:#e4f2e8;color:#336656}
+.familyVersion{font-size:24rpx;color:#896858;margin-top:8rpx}
+.familyActions{padding-top:32rpx}
+.familyActions .familyOutline{width:100%;box-sizing:border-box;margin-top:20rpx;border-radius:52rpx;border:2rpx solid #efbaa4;text-align:center;line-height:86rpx;color:#b33b1c}
+.familyManage{color:#735442;padding:8rpx 22rpx 48rpx;font-size:27rpx}
+.familyManage button{padding:18rpx 0}
+.familyErase{color:#b33520;margin-left:auto}
 .mineHero{height:386rpx;position:relative;overflow:hidden;flex-shrink:0;background:radial-gradient(ellipse at 72% 47%,#fff1c9 0%,#ffe9d7 36%,#ffdfd3 71%,#ffd9c9);padding:102rpx 0 0 49rpx;box-sizing:border-box}
 .mineSun{position:absolute;top:29rpx;right:225rpx;width:184rpx;height:184rpx;border-radius:50%;background:linear-gradient(155deg,#ffc169b0,#ffe4a434)}
 .mineWindow{position:absolute;right:-63rpx;bottom:42rpx;width:265rpx;height:267rpx;border:10rpx solid #fff4e08c;background:linear-gradient(90deg,transparent 48%,#fffaf297 48%,#fffaf297 52%,transparent 52%),linear-gradient(transparent 53%,#fffaf290 53%,#fffaf290 56%,transparent 56%),linear-gradient(140deg,#fff3c9bb,#fcbd7341);transform:rotate(-4deg);border-radius:24rpx}

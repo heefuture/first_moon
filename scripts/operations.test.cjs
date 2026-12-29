@@ -38,6 +38,33 @@ async function rejected(response,status){
   assert.doesNotMatch(obj.error,/[\\/]|\bat Object\b/)
 }
 
+test('模拟档案按浏览器与工作区隔离，设备编号只区分缓存，后台接口不包含留言',async t=>{
+  const {origin,get,post}=await setup(t)
+  const url='/api/household?target=sim'
+  const read={op:'read'}
+  await rejected(await post('/api/household',read),404)
+  const initial=await post(url,read)
+  const header=initial.headers.get('set-cookie')
+  assert.match(header,/HttpOnly; SameSite=Strict/)
+  const cookie=header.split(';')[0]
+  const call=async(data,query='')=>(await get(url+query,{
+    method:'POST',headers:{cookie,origin,'X-Moon-Desk':'1','Content-Type':'application/json'},body:JSON.stringify(data)
+  })).json()
+  const {account}=await initial.json()
+  const now=Date.now(),date=require('../miniprogram/recipes/plan').dateAt(now)
+  const value={profile:require('../miniprogram/pages/today/menu').restore(),
+    entries:{[date]:{note:'仅合成数据蓝色帆船',createdAt:now,updatedAt:now}}}
+  const write={op:'write',value,revision:0,account}
+  assert.equal((await (await post(url,write)).json()).error,'UNAUTHORIZED')
+  assert.equal((await call({...read,account})).error,'INVALID_REQUEST')
+  assert.equal((await call(write)).revision,1)
+  assert.deepEqual((await call(read,'&device=2')).value,value)
+  assert.equal((await call(read,'&lab=1')).value,null)
+  assert.equal((await call(write,'&lab=1')).error,'ACCOUNT_CHANGED')
+  assert.equal((await (await post(url,read)).json()).value,null)
+  assert.doesNotMatch(await (await get('/api/state')).text(),/蓝色帆船|moon_household|firstMoon\.meals/)
+})
+
 test('本机入口采用静态白名单，同源与请求头检查在创建工作区前执行',async t=>{
   const {base,origin,get,post}=await setup(t)
   const wrongHost=await new Promise((resolve,reject)=>{
