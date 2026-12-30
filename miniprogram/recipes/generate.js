@@ -1,7 +1,7 @@
 // 一份家常菜的试做量，不以月子天数推算个人营养需求。食材和步骤来自同一份结构数据。
 const mains = [
   {key:'egg',label:'鸡蛋',portion:'鸡蛋 1 个',tag:'鸡蛋',
-    prepare:'鸡蛋打入干净的碗中搅匀', cook:'淋入蛋液，煮至蛋液完全凝固', fast:'先炒熟蛋液，盛入净盘备用'},
+    prepare:'鸡蛋打入干净的碗中搅匀，洗净双手', cook:'淋入蛋液，煮至蛋液完全凝固', fast:'先炒熟蛋液，盛入净盘备用'},
   {key:'tofu',label:'豆腐',portion:'北豆腐 100 克',tag:'大豆',
     prepare:'豆腐切小丁',cook:'放入豆腐丁煮至中心热透',fast:'放入豆腐丁，煎至两面微黄并热透，用净盘盛出'},
   {key:'chicken',label:'鸡丝',portion:'熟鸡胸肉 75 克',tag:'鸡肉',
@@ -19,7 +19,7 @@ const vegs = [
   ['carrot','胡萝卜','去皮切细丝','bowl soup porridge braise steam stew'],
   ['pumpkin','南瓜','去皮去籽切小丁','porridge braise'],
   ['broccoli','西兰花','切成小朵','bowl braise steam'],
-  ['spinach','菠菜','焯水后切段','soup porridge'],
+  ['spinach','菠菜','另用沸水焯烫，沥干后切段','soup porridge'],
   ['mushroom','鲜香菇','去蒂切细丁','soup porridge braise stew']
 ]
 const methods = [
@@ -69,10 +69,10 @@ function snacks(){
   return [].concat(...fruits.map(([id,fruit])=>[
     {id:'steam-'+id,title:'蒸'+fruit,method:'清蒸',climate:'warm',minutes:12,soft:true,
       tags:[fruit],summary:fruit,ingredients:[fruit+' 100 克'],
-      steps:[fruit+'洗净去皮，去掉不可食部分，切成小块。','放入耐热碗，水开后上锅蒸至软透。']},
+      steps:[fruit+'洗净去皮，去掉不可食部分，按果肉净重称量后切成小块。','放入耐热碗，水开后上锅蒸至软透。']},
     {id:'yogurt-'+id,title:fruit+'拌酸奶',method:'即拌',climate:'fresh',minutes:5,soft:false,
       tags:[fruit,'奶类'],summary:fruit+'、原味酸奶',ingredients:[fruit+' 80 克','原味酸奶 100 克'],
-      steps:[fruit+'洗净去皮，去掉不可食部分，切小块。','用干净餐具加入原味酸奶拌匀，现做现吃。']}
+      steps:[fruit+'洗净去皮，去掉不可食部分，按果肉净重称量后切小块。','用干净餐具加入原味酸奶拌匀，现做现吃。']}
   ].map(s=>Object.assign({slots:['snack'],veg:fruit,protein:s.tags.includes('奶类')?'奶类':''},s))))
 }
 function generate(){

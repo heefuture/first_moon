@@ -4,14 +4,15 @@ const C=require('../workshop/core')
 const {inspect,seed}=require('./ops-record.cjs')
 const {csv}=require('./review.cjs')
 const {createHash}=require('node:crypto')
-const version='nutrition-1'
+const version='nutrition-2'
 const categories={conflict:'候选冲突',source:'原料待查',measure:'计量和出成',allergen:'配料与忌口',recipe:'配方一致性',proof:'复核材料'}
 const present=x=>typeof x==='string'&&x.trim()&&!/^(未知|待|未核|演练专用|无$)/.test(x.trim())
 const unique=arr=>[...new Set(arr)]
 const targets={
+  甜椒:['2258590',/(?:红黄|黄色?|混色)甜椒/,'候选仅为生红甜椒。分色称净重，分别匹配成分条目，不能把混合用量全按红椒计算。'],
   荞麦面:['R2001501',/纯荞麦|仅含荞麦和水/,'样本含小麦粉、盐等，与纯荞麦要求不符。核验实物配料和交叉接触，不能按此样本计算。'],
   小麦挂面:['R2000101',/仅含小麦粉和水/,'样本含盐和淀粉，无法代表仅含小麦粉和水的挂面。按实际包装核钠。'],
-  燕麦片:['2346396',/(速煮|快熟).*燕麦/,'旧式压片候选与快熟要求有差异，重新核对压片规格与烹煮时间。']
+  燕麦片:['2346396',/(?:速煮|快熟)[^。；]*燕麦|燕麦[^。；]*(?:速煮|快熟)/,'旧式压片候选与快熟要求有差异，重新核对压片规格与烹煮时间。']
 }
 const skins={苹果:'1750340',梨:'2710836',黄瓜:'2346406',西葫芦:'2685568'}
 const excluded={鲜米粉:'R1100301 含玉米淀粉，鲜湿状态未确认。补实际产品的含水量和标签。',菜心:'E3201001 是油菜心，先确认采购品种，不能直接套用。'}

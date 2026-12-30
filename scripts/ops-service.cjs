@@ -236,17 +236,8 @@ async function createDesk({base=workspace,lab=false,clock=()=>new Date(),version
   return {
     migration:store.migration,change,release,art,delivery,
     state(){return run(false,true,state)},
-    nutrition(key){
-      return run(false,false,l=>{
-        const bind=row=>{
-          row.token=(lab?'lab':'work')+'-'+l.revs.get(row.id)+'-'+row.token
-          return row
-        }
-        if(key!==undefined)return bind(nutrition.check(find(l,key),l.seed,l.today))
-        const report=nutrition.scan(l.records,l.seed,l.today,lab)
-        report.rows.forEach(bind)
-        return report
-      })
+    nutrition(){
+      return run(false,false,l=>nutrition.scan(l.records,l.seed,l.today,lab))
     },
     detail(key){return run(false,false,l=>details(find(l,key),l))},
     exchange(){return run(false,false,l=>C.exchange(l.records))},

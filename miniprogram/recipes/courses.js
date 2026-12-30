@@ -16,7 +16,7 @@ add('staple','rice','白米饭','蒸热',8,'fresh',true,{'大米':'120 克'},[
   '把新鲜煮好的米饭盛入耐热小碗，轻轻拨松。','放入蒸锅，蒸至中心热透。'])
 for(const [key,name,cut] of [['pumpkin','南瓜','去皮去籽，切小丁'],['carrot','胡萝卜','去皮，切小丁'],['sweet','红薯','去皮，切小丁']]){
   add('staple',key,name+'焖饭','焖煮',18,'warm',true,{'大米':'90 克',[name]:'50 克'},[
-    name+'洗净'+cut+'，放入锅中加水，加盖焖软。','铺上熟米饭，焖至热透，拌匀盛出。'
+    name+'洗净'+cut+'，放入锅中加水，加盖焖软。','铺上刚煮熟的米饭，焖至热透，拌匀盛出。'
   ],{water:60,veg:name})
 }
 add('staple','potato','土豆泥','蒸制',18,'fresh',true,{'土豆':'170 克'},[
@@ -40,12 +40,12 @@ const meat=[
 ]
 for(const [key,title,veg,protein,part,cut,method,minutes,climate] of meat){
   const egg=protein==='鸡蛋',steam=method==='清蒸',stew=method==='炖煮'
-  const prepare=egg?'鸡蛋磕入碗中打匀。':protein==='鸡肉'?'熟鸡肉切'+part+'。':
+  const prepare=egg?'鸡蛋磕入碗中打匀，洗净双手。':protein==='鸡肉'?'用干净刀板将刚煮熟的鸡肉切'+part+'。':
     '另用生食砧板将瘦'+protein+(part==='末'?'剁成末':'切成'+part)+'，洗净双手。'
-  const cook=egg?'入锅炒至蛋液完全凝固':protein==='鸡肉'?'放入熟鸡肉炒至热透':'放入'+protein+part+'炒散至完全熟透'
+  const cook=egg?'倒入蛋液，炒至完全凝固':protein==='鸡肉'?'放入熟鸡肉炒至热透':'放入'+protein+part+'炒散至完全熟透'
   const steps=[veg+'洗净，'+cut+'。'+prepare]
   if(steam)steps.push('将南瓜片平铺在浅盘，肉末薄薄铺在上面。','水开后上锅蒸至肉末完全熟透、南瓜软烂。')
-  else if(stew)steps.push('锅中放牛肉，加水烧开撇去浮沫，转小火炖至牛肉熟软。','加入土豆继续炖至软烂，中途按需添热水。')
+  else if(stew)steps.push('锅中放牛肉，加水烧开撇去浮沫，转小火炖至牛肉熟软。','加入土豆继续炖至软烂，如需补水，另记添入的热水量。')
   else steps.push('热锅加油，'+cook+'，盛入净盘。','锅内加入'+veg+'和水，焖至熟软，倒回'+protein+'拌匀，再次加热至热透。')
   add('meat',key,title,method,minutes,climate,egg||steam||stew||part==='末',
     {[protein]:egg?'1 个':'65 克',[veg]:'60 克'},steps,{veg,protein,oil:!steam&&!stew,water:steam?0:stew?400:45})
@@ -54,7 +54,7 @@ for(const [key,title,veg,protein,part,cut,method,minutes,climate] of meat){
 for(const [key,veg,cut,method] of [
   ['broccoli','西兰花','分成小朵','清炒'],['cabbage','小白菜','菜梗、菜叶分别切段','清炒'],
   ['carrot','胡萝卜','去皮切薄片','清蒸'],['zucchini','西葫芦','切薄片','清炒'],
-  ['pumpkin','南瓜','去皮去籽切片','清蒸'],['spinach','菠菜','焯水后切段','清炒'],
+  ['pumpkin','南瓜','去皮去籽切片','清蒸'],['spinach','菠菜','另用沸水焯烫，沥干后切段','清炒'],
   ['mushroom','鲜香菇','去蒂切片','焖煮'],['gourd','冬瓜','去皮去瓤切薄片','焖煮']
 ]){
   const fried=method==='清炒',steam=method==='清蒸'
@@ -67,7 +67,7 @@ for(const [key,veg,cut,method] of [
 
 for(const [key,title,veg,cut,second,climate] of [
   ['egg','番茄蛋花汤','番茄','切小块','鸡蛋','fresh'],
-  ['spinach','菠菜豆腐汤','菠菜','焯水后切段','大豆','fresh'],
+  ['spinach','菠菜豆腐汤','菠菜','另用沸水焯烫，沥干后切段','大豆','fresh'],
   ['gourd','冬瓜肉片汤','冬瓜','去皮去瓤切薄片','猪肉','warm'],
   ['chicken','香菇鸡丝汤','鲜香菇','去蒂切片','鸡肉','warm'],
   ['pumpkin','南瓜浓汤','南瓜','去皮去籽切小丁','','warm'],
@@ -77,10 +77,10 @@ for(const [key,title,veg,cut,second,climate] of [
 ]){
   const foods={[veg]:'70 克'}
   const extras={
-    '鸡蛋':['1 个','鸡蛋打匀。','缓缓淋入蛋液，煮至蛋花完全凝固。'],
+    '鸡蛋':['1 个','鸡蛋打匀，洗净双手。','缓缓淋入蛋液，煮至蛋花完全凝固。'],
     '大豆':['50 克','豆腐切小丁。','放入豆腐丁，再煮至中心热透。'],
     '猪肉':['40 克','另用生食砧板把瘦猪肉切薄片，洗净双手。','将肉片逐片下锅，煮至完全熟透。'],
-    '鸡肉':['40 克','将熟鸡肉撕成细丝。','放入鸡丝，再次煮至热透。'],
+    '鸡肉':['40 克','用干净餐具将刚煮熟的鸡肉拆成细丝。','放入鸡丝，再次煮至热透。'],
     '玉米':['粒 40 克','玉米粒洗净。','加入玉米粒，继续煮至完全熟软。']
   }
   if(second)foods[second]=extras[second][0]

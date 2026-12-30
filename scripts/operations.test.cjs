@@ -9,30 +9,29 @@ const {listen}=require('./operations.cjs')
 const {createClient}=require('../miniprogram/catalog/client')
 const {loadSharp,MAX_BYTES}=require('./ops-art.cjs')
 
-test('辅助审校只读并区分两区，拒绝旧版本和客户端自带配方',async t=>{
+test('离线检查区分两区，旧提问接口不可访问',async t=>{
   const {get,post}=await setup(t)
   const url='/api/nutrition'
   const read=async()=>await (await get(url)).json()
   const data=await read()
-  assert.equal(data.ai,'disabled')
+  assert(!Object.hasOwn(data,'ai'))
+  assert.equal(data.lab,false)
+  assert.equal((await (await get(url+'?lab=1')).json()).lab,true)
   assert.equal(data.summary.total,150)
   const row=data.rows.find(r=>r.id==='steam-apple')
   const input={mode:'demo',id:row.id,token:row.token}
   const before=await (await get('/api/recipe?id=steam-apple')).json()
-  const result=await post(url+'/assist',input)
-  assert.equal((await result.json()).mode,'demo')
+  for(const suffix of ['','?lab=1']){
+    for(const mode of ['demo','local'])await rejected(await post(url+'/assist'+suffix,{...input,mode}),404)
+    await rejected(await post(url+suffix,input),404)
+  }
   assert.deepEqual(await (await get('/api/recipe?id=steam-apple')).json(),before)
-  await rejected(await post(url+'/assist',{...input,mode:'local'}),400)
-  await rejected(await post(url+'/assist',{...input,payload:{}}),400)
-  await rejected(await post(url+'/assist?lab=1',input),400)
-  await rejected(await get(url+'/assist',{method:'POST'}),403)
   before.record.notes='只在编辑区保留'
   const change=await post('/api/edit',{id:row.id,rev:before.rev,action:'save',record:before.record})
   assert.equal(change.status,200)
-  await rejected(await post(url+'/assist',input),400)
   const newer=await read()
   assert(!JSON.stringify(newer).includes(before.record.notes))
-  assert.notEqual(newer.rows.find(r=>r.id===row.id).token,row.token)
+  assert.deepEqual(newer.rows.find(r=>r.id===row.id),row)
 })
 
 async function setup(t,albumOptions){

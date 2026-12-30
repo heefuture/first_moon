@@ -87,7 +87,7 @@ function shell(){
   $('#desk').innerHTML=`<aside>
     <div class="brand"><img src="/spot/moon" alt=""><div><strong>初月</strong><small>菜谱运营台</small></div></div>
     <nav>${Object.entries(titles).map(([k,title])=>`<button data-do="nav:${k}" class="${view===k?'active':''}">${svg(icon[k])}${title}${k==='review'?`<b>${review}</b>`:''}</button>`).join('')}
-      <button data-do="nutrition">${svg('check')}AI 营养审校</button></nav>
+      <button data-do="nutrition">${svg('check')}离线营养检查</button></nav>
     <div class="data"><small>工作台数据</small>${btn('导入草稿','import','plain','up')}
       <a href="${url('/api/export')}" download>${svg('down')}导出内审稿</a></div>
     <a class="mobile-lab" href="${link}">${lab?'返回工作区':'进入演练区'}</a>
