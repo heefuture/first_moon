@@ -6,6 +6,29 @@ const assert=require('node:assert/strict')
 const sharp=require('sharp')
 const {additions}=require('../planner/season')
 const root=path.resolve(__dirname,'../design/food')
+async function grid(sheet,rows){
+  const {width:w,height:h,hasAlpha}=await sheet.metadata()
+  assert(hasAlpha&&Math.abs(w/4-h/rows)<1)
+  // Locate the transparent gutter closest to the expected cell boundary.
+  const alpha=await sheet.clone().extractChannel('alpha').raw().toBuffer()
+  function cuts(size,columns,horizontal){
+    const a=[0]
+    for(let k=1;k<columns;k++){
+      const expected=Math.round(k*size/columns)
+      let best=Infinity,split=expected
+      for(let q=expected-14;q<=expected+14;q++){
+        let sum=Math.abs(q-expected)*20
+        for(let j=0;j<(horizontal?w:h);j++)sum+=alpha[horizontal?q*w+j:j*w+q]
+        if(sum<best){best=sum;split=q}
+      }
+      a.push(split)
+    }
+    return a.concat(size)
+  }
+  const xs=cuts(w,4,false),ys=cuts(h,rows,true)
+  return {xs,ys}
+}
+module.exports={grid}
 async function run(){
   const small=path.join(root,'season'),large=path.join(root,'images')
   for(const d of [small,large])fs.mkdirSync(d,{recursive:true})
@@ -13,25 +36,7 @@ async function run(){
   for(let i=1;i<=5;i++){
     const rows=i===5?5:4
     const sheet=sharp(path.join(root,'sources/fast-'+i+'.png'))
-    const {width:w,height:h,hasAlpha}=await sheet.metadata()
-    assert(hasAlpha&&Math.abs(w/4-h/rows)<1)
-    // Locate the transparent gutter closest to the expected cell boundary.
-    const alpha=await sheet.clone().extractChannel('alpha').raw().toBuffer()
-    function cuts(size,columns,horizontal){
-      const a=[0]
-      for(let k=1;k<columns;k++){
-        const expected=Math.round(k*size/columns)
-        let best=Infinity,split=expected
-        for(let q=expected-14;q<=expected+14;q++){
-          let sum=Math.abs(q-expected)*20
-          for(let j=0;j<(horizontal?w:h);j++)sum+=alpha[horizontal?q*w+j:j*w+q]
-          if(sum<best){best=sum;split=q}
-        }
-        a.push(split)
-      }
-      return a.concat(size)
-    }
-    const xs=cuts(w,4,false),ys=cuts(h,rows,true)
+    const {xs,ys}=await grid(sheet,rows)
     for(let y=0;y<rows;y++)for(let x=0;x<4;x++){
       const {art}=additions[index++]
       assert.equal(art,'fast-'+String(index).padStart(2,'0'))
@@ -43,4 +48,4 @@ async function run(){
   assert.equal(index,84)
   console.log(index,'full-size and preview tiles ready')
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

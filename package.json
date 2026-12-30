@@ -18,6 +18,7 @@
     "cloud:plan": "node scripts/cloudbase-deploy.cjs plan",
     "readiness": "node scripts/readiness.cjs",
     "review": "node scripts/review.cjs",
+    "commercial": "node scripts/commercial.cjs",
     "test:album": "node --test scripts/album-*.test.cjs",
     "demo:album": "node scripts/album-browser.cjs",
     "test": "node --test --test-concurrency=5 scripts/*.test.cjs"

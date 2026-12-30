@@ -12,9 +12,9 @@ const output=path.join(root,'miniprogram/plates')
 const size=112
 const budget=760*1024
 
-async function render(key){
+async function render(key,input){
   assert(typeof key==='string'&&/^[a-z0-9-]+$/.test(key),'Invalid plate key')
-  const image=sharp(path.join(source,key+'.png'))
+  const image=sharp(input||path.join(source,key+'.png'))
   assert((await image.metadata()).hasAlpha,'Missing source transparency '+key)
   const png=await image.resize(size,size,{fit:'contain',background:'#00000000'})
     .png({palette:true,quality:34,compressionLevel:9,dither:0,effort:8}).toBuffer()
@@ -27,7 +27,7 @@ async function render(key){
 async function run(check){
   const keys=[...new Set(catalog.map(m=>m.art))].sort()
   const tiles=[]
-  for(let i=0;i<keys.length;i+=8)tiles.push(...await Promise.all(keys.slice(i,i+8).map(render)))
+  for(let i=0;i<keys.length;i+=8)tiles.push(...await Promise.all(keys.slice(i,i+8).map(k=>render(k))))
   const bytes=tiles.reduce((n,t)=>n+t.png.length,0)
   assert(bytes<=budget,'Plate thumbnails exceed 760 KiB')
   if(!check)fs.mkdirSync(output,{recursive:true})
@@ -42,4 +42,5 @@ async function run(check){
   }
   console.log(keys.length+' 张 '+size+' × '+size+' 透明菜图，共 '+(bytes/1024).toFixed(1)+' KiB')
 }
-run(process.argv.includes('--check')).catch(e=>{console.error(e);process.exitCode=1})
+module.exports={render}
+if(require.main===module)run(process.argv.includes('--check')).catch(e=>{console.error(e);process.exitCode=1})

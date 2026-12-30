@@ -7,7 +7,7 @@ const sharp=require('sharp')
 const {catalog}=require('../miniprogram/recipes/generate')
 const {pictureKey}=require('../miniprogram/recipes/pictures')
 const {revision}=require('../miniprogram/recipes/publication')
-process.chdir(path.join(__dirname,'..'))
+if(require.main===module)process.chdir(path.join(__dirname,'..'))
 const root='design/food'
 const pack='miniprogram/dishes'
 const group=(prefix,names)=>names.split(' ').map(name=>prefix+'-'+name)
@@ -52,4 +52,5 @@ async function run(){
   fs.writeFileSync(root+'/published.sample.json',JSON.stringify(sample,null,2)+'\n')
   console.log(manifest.length+' pictures, '+catalog.length+' recipes, thumbnail bytes '+manifest.reduce((sum,m)=>sum+m.thumbnail,0))
 }
-run().catch(err=>{console.error(err);process.exitCode=1})
+module.exports={layouts}
+if(require.main===module)run().catch(err=>{console.error(err);process.exitCode=1})

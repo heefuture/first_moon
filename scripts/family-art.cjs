@@ -6,11 +6,12 @@ const assert=require('node:assert/strict')
 const sharp=require('sharp')
 const {extra}=require('../planner/extra')
 const root=path.join(__dirname,'../design/food')
+const cols=[0,315,627,940,1254],rows=[0,329,632,948,1254]
+module.exports={cols,rows}
 async function run(){
   const source=fs.readFileSync(path.join(root,'sources/family.png'))
   const info=await sharp(source).metadata()
   assert(info.hasAlpha&&info.width===1254&&info.height===1254)
-  const cols=[0,315,627,940,1254],rows=[0,329,632,948,1254]
   const icons=path.join(root,'family')
   fs.mkdirSync(icons,{recursive:true})
   for(const [index,{art}] of extra.entries()){
@@ -22,4 +23,4 @@ async function run(){
   }
   console.log(extra.length+' atlas icons ready')
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})
