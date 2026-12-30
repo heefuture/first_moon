@@ -30,10 +30,11 @@
             <view wx:if="{{!item.blank}}" class="journalMarks">
               <view wx:if="{{item.done}}" class="journalTick"></view>
               <view wx:if="{{item.meal}}" class="journalDot"></view>
+              <view wx:if="{{item.photo}}" class="journalPhotoDot"></view>
             </view>
           </button>
         </view>
-        <view wx:if="{{!writing}}" class="journalKey"><view class="journalTick"></view>已打卡<view class="journalDot"></view>已选餐</view>
+        <view wx:if="{{!writing}}" class="journalKey"><view class="journalTick"></view>已打卡<view class="journalDot"></view>已选餐<block wx:if="{{albumDates && albumDates.length}}"><view class="journalPhotoDot"></view>有照片</block></view>
         <view class="journalCard">
           <view class="journalRow">
             <text class="journalDay">{{journal.text}}</text>
@@ -71,7 +72,7 @@
             <view class="journalChoices">{{item.titles}}<view wx:if="{{item.hint}}" class="journalQuiet">{{item.hint}}</view></view>
           </view>
           <view wx:if="{{!recordRows.length}}" class="journalQuiet">{{journal.hasHistory?'这一天没有确认过选餐。':'仅保留最近 42 天的选餐记录。'}}</view>
-          <button wx:if="{{photoUrl}}" class="journalAction" bindtap="photo">查看本次预览的照片 ›</button>
+          <button class="journalAction" data-date="{{journal.date}}" bindtap="openAlbum">{{journal.photo?'查看这天的照片':'打开私密相册'}} ›</button>
         </block>
       </block>
       <block wx:if="{{journal.notes}}">

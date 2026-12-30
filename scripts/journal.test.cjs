@@ -222,7 +222,7 @@ test('达到 366 天后拒绝静默覆盖，保留已存在的打卡',t=>{
 test('浏览器预览可渲染日历、编辑和历史，所有事件均能找到处理函数',t=>{
   const p=desk(t)
   const xml=fs.readFileSync(path.join(__dirname,'../miniprogram/pages/today/journal.wxml'),'utf8')
-  for(const [,name] of xml.matchAll(/bind\w+="(\w+)"/g))assert(name==='photo'||typeof p[name]==='function',name)
+  for(const [,name] of xml.matchAll(/bind\w+="(\w+)"/g))assert(name==='openAlbum'||typeof p[name]==='function',name)
   const source=require('./wxml.cjs').compile(xml)
   const render=require('node:vm').runInNewContext(source+';render',{
     escapeText:String,element:(k,attrs,content)=>content

@@ -18,6 +18,8 @@ for(const meal of catalog){
 }
 const {methods:family,CACHE,trimHistory}=require('./household')
 const {methods:journal}=require('./journal')
+const {methods:album}=require('./album')
+const {createDevice}=require('../../album/device')
 // Keep new ingredients visible even when they have not been grouped yet.
 const foodGroups=[
   {title:'肉蛋鱼与奶豆',icon:'set-meat-tomato-egg',names:['鸡蛋','鸡肉','牛肉','猪肉','奶类','大豆','鱼类','虾类','鲜豌豆','红扁豆']},
@@ -39,15 +41,17 @@ function timeSlot(now){
   return h<10?'breakfast':h<15?'lunch':'dinner'
 }
 Page({
-  ...methods,...family,...journal,
+  ...methods,...family,...journal,...album,
   data:{
     remote,checking:false,offline:false,versionLabel:remote?'待核对':'本机试用版',catalogNote:'正在核对菜谱版本…',
     today:'',day:0,stage:'',trial,ready:trial,catalogError:false,rows:[],sheet:'',quick:false,start:'',saved:false,
     weatherText:'选择城市',city:'',cities:weather.names,status:'',busy:false,reviewRequired:false,
-    filters:[],options:[],detailMeals:[],remember:false,week:[],photoUrl:''
+    filters:[],options:[],detailMeals:[],remember:false,week:[],albumDates:[],album:null
   },
   onLoad(){
     this.entries={}
+    this.albumAPI=wx.albumSimulator||createDevice(wx)
+    this.setData({localAlbum:this.albumAPI.localOnly,fixtureWeather:!!wx.previewScope})
     let stored
     this.directorySeq=0
     this.menu=remote?null:menu
@@ -86,7 +90,11 @@ Page({
   onShow(){
     if(!this.profile)return
     if(this.hidden&&remote&&!this.data.checking)this.syncDirectory()
-    if(this.hidden)this.queueHousehold(true)
+    if(this.hidden){
+      this.resumeAlbum()
+      this.queueHousehold(true)
+      if(this.data.sheet==='record')this.loadPhotoDates()
+    }
     this.hidden=false
     this.checkTime()
     if(!this.timer)this.timer=setInterval(()=>{
@@ -94,12 +102,13 @@ Page({
       if(remote&&!this.data.checking)this.syncDirectory()
     },60000)
   },
-  onHide(){this.hidden=true;clearInterval(this.timer);this.timer=null},
+  onHide(){this.hideAlbum();this.hidden=true;clearInterval(this.timer);this.timer=null},
   onUnload(){
     this.onHide()
     this.seq++
     this.directorySeq++
     this.unloaded=true
+    this.disposeAlbum()
     this.closeHousehold()
     clearTimeout(this.leaseTimer)
     if(this.directory){this.directory.client.cancel();this.directory.images.dispose()}
@@ -115,7 +124,7 @@ Page({
       if(rollover){this.date=null; this.active=timeSlot(Date.now())}
       const editing=this.data.sheet==='settings'
       const journal=this.data.sheet==='record'
-      this.setData({sheet:editing?'settings':journal?'record':'',busy:false,status:''})
+      this.setData({sheet:editing||journal||this.data.sheet==='album'?this.data.sheet:'',busy:false,status:''})
       this.refresh()
       if(journal)this.refreshJournal()
       if(editing&&rollover){
@@ -168,8 +177,8 @@ Page({
     const next=shiftDate(today,1)
     const week=weekOf(date,today).map(d=>({...d,disabled:d.date<shiftDate(today,-3)||d.date>shiftDate(today,7)}))
     this.setData({today,date,day,stage:stage(day),start:p.start,month:Number(date.slice(5,7)),week,city,
-      weatherText:this.live?city+'  '+Math.round(this.live.temp)+'℃':city||'选择城市',
-      cityInfo:this.live?'当前城市 · '+city+'　天气数据来自 Open-Meteo':city?'天气暂不可用，已按其他条件推荐':'',
+      weatherText:this.live?city+'  '+Math.round(this.live.temp)+'℃'+(wx.previewScope?' · 示例':''):city||'选择城市',
+      cityInfo:this.live?'当前城市 · '+city+(wx.previewScope?' · 本地示例天气':'　天气数据来自 Open-Meteo'):city?'天气暂不可用，已按其他条件推荐':'',
       dateLabel:date===today?'今天':date===next?'明天':Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日',
       canChange:date>=today,dayDone:!!this.entries[today]})
     this.render(rows)
@@ -202,13 +211,6 @@ Page({
   },
   jump(){this.selectDate({currentTarget:{dataset:{date:this.data.date===dateAt()?dateAt(Date.now(),1):dateAt()}}})},
   today(){this.selectDate({currentTarget:{dataset:{date:dateAt()}}})},
-  photo(){
-    if(this.data.photoUrl){this.setData({sheet:'photo'});return}
-    wx.showModal({title:'记一张照片',content:'本次仅在设备内预览，退出后不保留，不会上传。',confirmText:'选照片',success:res=>{
-      if(res.confirm)wx.chooseMedia({count:1,mediaType:['image'],success:r=>this.setData({sheet:'photo',photoUrl:r.tempFiles[0].tempFilePath})})
-    }})
-  },
-  removePhoto(){this.setData({photoUrl:'',sheet:''})},
   settings(){
     this.showMine()
     if(wx.setNavigationBarTitle)wx.setNavigationBarTitle({title:'初月 · 我的'})
@@ -230,6 +232,7 @@ Page({
         {key:'prefer',name:'想吃的食材',icon:'pan',value:labels.preferLabel}
       ]},
       {title:'隐私与数据',rows:[
+        {key:'album',name:'私密相册',icon:'camera',value:'本地模拟'},
         {key:'storage',name:'本机保存',icon:'diary',value:this.data.saved?'已开启':'未开启'},
         {key:'privacy',name:'隐私说明',icon:'lock'},
         {key:'about',name:'关于初月',icon:'moon'}
@@ -248,6 +251,7 @@ Page({
   mineItem(e){
     const key=e.currentTarget.dataset.key
     if(this.data.sheet!=='settings'||this.data.panel)return
+    if(key==='album')return this.photo()
     if(key==='quick'){
       this.draft.quick=!this.draft.quick
       this.save()
@@ -256,6 +260,7 @@ Page({
     }
   },
   mineBack(){
+    if(this.data.purging)return
     if(this.data.reviewRequired&&this.data.ready){this.setData({sheet:''});return}
     if(this.data.panel){this.showMine();return}
     this.draft=null
@@ -327,7 +332,7 @@ Page({
       if(linked){
         this.profile=menu.restore()
         this.draft=createDraft(this.profile,items)
-        this.setData({journal:null,history:null,noteDraft:'',recordRows:[],photoUrl:''})
+        this.setData({journal:null,history:null,noteDraft:'',recordRows:[]})
       }
       this.profile.choices={}
       this.profile.feedback=[]
@@ -371,7 +376,7 @@ Page({
     const ticket=++this.seq
     wx.showModal({
       title:'选择'+city+'？',
-      content:'本次使用期间按城市自动更新天气。Open-Meteo 会收到城市中心的公共坐标和网络地址，不会收到设备位置、月子日期或饮食偏好。',
+      content:wx.previewScope?'本机演练使用示例天气，仅演示当天的推荐变化，不获取真实位置或访问天气服务。':'本次使用期间按城市自动更新天气。Open-Meteo 会收到城市中心的公共坐标和网络地址，不会收到设备位置、月子日期或饮食偏好。',
       confirmText:'确认城市',
       success:res=>{if(res.confirm&&ticket===this.seq)this.fetchWeather(city)}
     })
@@ -643,6 +648,7 @@ Page({
     }
   },
   close(){
+    if(this.data.sheet==='album')return this.albumBack()
     if(this.data.sheet==='settings'){this.mineBack();return}
     if(this.data.sheet==='record'&&this.fromMine){this.fromMine=false;this.settings();return}
     if(this.data.sheet==='detail'&&this.data.back){this.setData({sheet:this.data.back});return}

@@ -68,3 +68,5 @@
   .journalCell{height:75rpx}
   .journalNav{height:82rpx}
 }
+.journalPhotoDot{background:#e19845;width:11rpx;height:11rpx;border-radius:3rpx}
+.journalKey .journalPhotoDot{margin:0 10rpx 0 32rpx}

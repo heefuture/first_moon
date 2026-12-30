@@ -79,7 +79,7 @@ const methods={
     this.plan=this.previewPlan=this.working=this.original=this.substitutes=this.recipes=this.pool=null
     this.selected=[]
     this.seq++
-    this.setData({ready:false,offline:false,sheet:['settings','record'].includes(this.data.sheet)?this.data.sheet:'',busy:false,
+    this.setData({ready:false,offline:false,sheet:['settings','record','album'].includes(this.data.sheet)?this.data.sheet:'',busy:false,
       versionLabel:'待核对',rows:[],detailMeals:[],detailMeal:null,detailTabs:[],detailArt:'',pairs:[],
       courseRows:[],options:[],replacements:[],recordRows:[],currentDish:'',tasks:[],needs:[],timingNotes:[],
       structureText:'',perPerson:'',catalogError:!this.data.checking,

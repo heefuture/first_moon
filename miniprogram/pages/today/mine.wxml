@@ -186,10 +186,15 @@
         <view class="mineTopic">用餐与家庭信息</view>
         <view class="mineHelp">日期、饮食偏好、家庭设置、食材库存、近期餐单与换菜反馈用于在本机搭配餐单。默认仅本次使用有效，可在「本机保存」中管理。</view>
         <view class="mineTopic">城市与天气</view>
-        <view class="mineHelp">点定位后，设备在本机匹配城市。确认城市后，天气服务 Open-Meteo 会收到城市中心坐标和网络地址，不会收到设备坐标或饮食偏好。</view>
+        <view class="mineHelp">{{fixtureWeather?'本次演练使用模拟位置与示例天气，不读取设备位置，也不连接天气服务。':'点定位后在本机匹配城市。确认城市后，天气服务 Open-Meteo 会收到城市中心坐标和网络地址，不会收到设备坐标或饮食偏好。'}}</view>
         <view class="mineTopic">打卡与照片</view>
-        <view class="mineHelp">打卡和留言随本机保存设置保留。照片只在本次设备预览，退出后不保留，也不会上传。</view>
+        <view class="mineHelp">打卡和留言随本机保存设置保留。相册需要单独同意，{{localAlbum?'压缩照片仅存在当前设备的本地存储中。':'处理后的照片与缩略图存入本机模拟库。'}}请仅使用测试图。撤回同意请打开「私密相册 → 隐私管理」。</view>
         <view wx:if="{{familyAvailable}}" class="mineHelp">家庭档案同步默认关闭。主动开启后才会同步上述档案、已选餐单、打卡和留言。可在「家庭档案同步」暂停或删除远端副本。</view>
+        <block wx:if="{{familySimulated}}">
+          <view class="mineTopic">管理模拟端数据</view>
+          <button class="link" disabled="{{purging || familyStatus==='syncing'}}" bindtap="eraseSimulation">{{purging?'正在处理…':'清空模拟端档案与相册'}}</button>
+          <view wx:if="{{purgeStatus}}" class="mineHint">{{purgeStatus}}</view>
+        </block>
       </view>
       <view class="mineDetails" wx:if="{{panel==='about'}}">
         <view class="mineHelp">初月帮你和家人一起安排月子里的每一餐。选好今天的菜，就可以把做法复制给家人。</view>

@@ -10,6 +10,9 @@ const {once}=require('node:events')
 const {createDesk}=require('./ops-service.cjs')
 const {MAX_BYTES}=require('./ops-art.cjs')
 const {render}=require('./preview.cjs')
+const {previewAlbum}=require('./preview-album.cjs')
+const albumStore=require('./album-pg.cjs')
+const albumRoot='/api/household/album'
 
 const address='127.0.0.1'
 const root=path.resolve(__dirname,'..')
@@ -18,7 +21,8 @@ const files=new Map([
   ['/style.css',['style.css','text/css']],
   ['/app.js',['app.js','text/javascript']]
 ])
-const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog','/api/household']
+const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog','/api/household',
+  albumRoot,albumRoot+'/confirm',albumRoot+'/view']
 const images=['image/png','image/jpeg','image/webp','application/octet-stream']
 const placeholder='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'+
   '<rect width="120" height="120" rx="24" fill="#fff1e6"/><circle cx="60" cy="60" r="43" fill="#fffaf5"/>'+
@@ -93,8 +97,9 @@ function today(lab,sim,deviceTwo=false){
       'wx.getStorageSync=k=>memory.get(k)||""',
       'wx.setStorageSync=(k,v)=>memory.set(k,JSON.parse(JSON.stringify(v)))',
       'wx.removeStorageSync=k=>memory.delete(k)',
-      'wx.request=wx.getFuzzyLocation=o=>o.fail({})',
+      'wx.previewScope=true',
       sim?localCatalog.toString()+'\nwx.cloud=('+mockCloud.toString()+')()\n;('+simulatedStorage.toString()+')()':'',
+      sim?'wx.albumSimulator=('+previewAlbum.toString()+')()':'',
       'controller.onLoad()'
     ].join('\n'))
 }
@@ -103,7 +108,7 @@ function reject(status,message){throw Object.assign(Error(message),{status})}
 function headers(res,preview){
   const inline=preview?" 'unsafe-inline'":''
   res.setHeader('Content-Security-Policy',"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; "+
-    "connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; script-src 'self'"+inline+"; style-src 'self'"+inline)
+    "connect-src 'self' blob:; img-src 'self' data: blob:; font-src 'self'; script-src 'self'"+inline+"; style-src 'self'"+inline)
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
@@ -160,10 +165,19 @@ async function body(req,upload){
   return value
 }
 
-async function listen({port=38635,base,pool}={}){
+async function listen({port=38635,base,pool,albumOptions}={}){
   if(!Number.isInteger(port)||port<0||port>65535)throw Error('请指定有效的本机端口')
   const desks=new Map()
-  let familyDb=pool,installed
+  let familyDb=pool,installed,albumReady,sweep
+  async function privateAlbum(){
+    if(!albumReady)albumReady=albumStore.install(familyDb).then(()=>{
+      const store=albumStore.createAlbum(familyDb,albumOptions)
+      sweep=setInterval(()=>store.sweep().catch(()=>{}),60000)
+      sweep.unref()
+      return store
+    }).catch(e=>{albumReady=null;throw e})
+    return albumReady
+  }
   let host
   const server=http.createServer(async(req,res)=>{
     const sep=req.url.indexOf('?')
@@ -220,22 +234,44 @@ async function listen({port=38635,base,pool}={}){
       }
       if(!origin||req.headers['x-moon-desk']!=='1')reject(403,'仅允许本机后台提交')
       if(!endpoints.includes(route))reject(404,'接口不存在')
-      const input=await body(req,route==='/api/upload')
-      if(route==='/api/household'){
+      const album=route.startsWith(albumRoot)
+      const input=await body(req,route==='/api/upload'||route===albumRoot+'/confirm')
+      if(route==='/api/household'||album){
         if(!sim)reject(404,'家庭同步只在模拟端启用')
         // A random HttpOnly session stands in for WeChat identity. The simulated
         // device number, query string and request data never select an owner.
         const name='moon_sim_'+port
         let session=(req.headers.cookie||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
         if(!/^[a-f0-9]{64}$/.test(session||'')){
-          if(input.op!=='read')return json(res,{error:'UNAUTHORIZED'})
+          if(!(album?route===albumRoot&&input.op==='status':input.op==='read'))return json(res,{error:'UNAUTHORIZED'})
           session=randomBytes(32).toString('hex')
           res.setHeader('Set-Cookie',name+'='+session+'; Path=/api/household; HttpOnly; SameSite=Strict; Max-Age=2592000')
         }
         if(!familyDb)familyDb=require('./pg-store.cjs').developmentPool()
+        const owner=['sim',lab?'lab':'work',session].join(':')
+        if(album){
+          const store=await privateAlbum()
+          if(route===albumRoot+'/view'){
+            const {account,id,thumb}=input
+            if(Object.keys(input).length!==3||typeof thumb!=='boolean'||typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id))
+              return json(res,{error:'INVALID_REQUEST'})
+            const status=await store.call(owner,{op:'status'})
+            if(!status.account||status.account!==account)return json(res,{error:'ACCOUNT_CHANGED'})
+            const photo=await store.image(owner,id,thumb)
+            if(!photo)return json(res,{error:'NOT_FOUND'})
+            return send(res,'image/jpeg',photo)
+          }
+          if(route===albumRoot+'/confirm'){
+            const event={op:'confirm',account:req.headers['x-moon-album'],id:req.headers['x-moon-photo']}
+            return json(res,await store.call(owner,event,input))
+          }
+          if(!['status','consent','prepare','list','remove','revoke'].includes(input.op))
+            return json(res,{error:'INVALID_REQUEST'})
+          return json(res,await store.call(owner,input))
+        }
         if(!installed)installed=install(familyDb).catch(e=>{installed=null;throw e})
         await installed
-        const handler=createHandler({identity:()=>['sim',lab?'lab':'work',session].join(':'),store:createStore(familyDb)})
+        const handler=createHandler({identity:()=>owner,store:createStore(familyDb)})
         return json(res,await handler(input))
       }
       if(route==='/api/upload')return json(res,await (await desk()).art.put(input))
@@ -257,6 +293,7 @@ async function listen({port=38635,base,pool}={}){
     }
   })
   server.once('close',()=>{
+    clearInterval(sweep)
     if(familyDb&&!pool)familyDb.end().catch(()=>{})
     for(const pending of desks.values())pending.then(d=>d.close()).catch(()=>{})
   })

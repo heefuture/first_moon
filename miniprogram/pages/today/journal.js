@@ -9,18 +9,18 @@ const isOpen=p=>!p.unloaded&&p.data.sheet==='record'
 const stamp=entry=>entry?JSON.stringify([entry.createdAt,entry.updatedAt,entry.note]):''
 const firstOf=date=>monthOf(date)+'-01'
 
-function calendar(entries,choices,date,today){
+function calendar(entries,choices,date,today,photos=[]){
   const first=firstOf(date)
   const start=shiftDate(today,-41)
-  const oldest=Object.keys(entries).reduce((a,b)=>a<b?a:b,start)
+  const oldest=Object.keys(entries).concat(photos).reduce((a,b)=>a<b?a:b,start)
   const last=shiftDate(firstOf(shiftDate(first,31)),-1)
   const cells=[],week=weekOf(first,today)
   for(let d=week[0].date;d<=last;d=shiftDate(d,1)){
-    const blank=d<first,done=!!entries[d]
+    const blank=d<first,done=!!entries[d],photo=photos.includes(d)
     const meal=d>=start&&d<=today&&choices[d]&&Object.values(choices[d]).some(x=>asIds(x).length)
     cells.push({date:d,blank,disabled:blank||d>today||d<oldest,num:Number(d.slice(8)),
-      current:d===today,selected:d===date,done,meal:!!meal,
-      aria:label(d)+(done?'，已打卡':'')+(meal?'，已选餐':'')})
+      current:d===today,selected:d===date,done,meal:!!meal,photo,
+      aria:label(d)+(done?'，已打卡':'')+(meal?'，已选餐':'')+(photo?'，有照片':'')})
   }
   const previous=shiftDate(first,-1),next=shiftDate(last,1)
   return {cells,week:week.map(d=>d.label),month:first.slice(0,4)+'年'+Number(first.slice(5,7))+'月',
@@ -66,7 +66,7 @@ function render(p,date,notes=false){
   const day=p.profile.start&&p.profile.start<=date?dayOf(p.profile.start,date):0
   const text=(date===today?'今天 · ':'')+label(date)+(day&&day<=42?' · 月子第 '+day+' 天':'')
   const journal={date,text,today:date===today,done:!!entry,note:entry?entry.note:'',
-    hasHistory:date>=shiftDate(today,-41),notes,calendar:calendar(p.entries,p.profile.choices,date,today)}
+    hasHistory:date>=shiftDate(today,-41),notes,photo:(p.data.albumDates||[]).includes(date),calendar:calendar(p.entries,p.profile.choices,date,today,p.data.albumDates)}
   const history=notes?noteList(p.entries,p.noteLimit):{list:[],more:false}
   p.setData({journal,history,dayDone:!!p.entries[today],recordRows:selectedRows(p,date,today),
     noteConflict:!!p.noteEdit&&p.noteEdit.stamp!==stamp(entry)})
@@ -100,6 +100,7 @@ function open(p,date){
   p.noteLimit=12
   p.setData({sheet:'record'})
   chooseDay(p,date)
+  if(p.albumAPI)p.loadPhotoDates()
 }
 
 function change(p,date,note){
@@ -142,6 +143,17 @@ function remove(p,whole){
 }
 
 const methods={
+  async loadPhotoDates(){
+    const pass=this.datePass=(this.datePass||0)+1
+    this.setData({albumDates:[]})
+    this.refreshJournal()
+    try{
+      const row=await this.albumAPI.call({op:'status'})
+      if(!isOpen(this)||this.hidden||pass!==this.datePass||!row.consent||!Array.isArray(row.dates))return
+      this.setData({albumDates:row.dates})
+      this.refreshJournal()
+    }catch(_){/* The journal works independently from private photo storage. */}
+  },
   record(){
     if(isOpen(this))return
     const today=dateAt(),date=this.data.date

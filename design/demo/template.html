@@ -63,7 +63,7 @@ function element(tag,a,inner){
   for(let [key,val] of Object.entries(a)){
     if(key==='checked'||key==='disabled'){if(val==='true')props+=' '+key;continue}
     if(key==='src'){
-      val=art[val]||(/^(blob:|https:\/\/)/.test(val)?val:'')
+      val=art[val]||(/^(blob:|https:\/\/|data:image\/jpeg;base64,)/.test(val)?val:'')
       props+=' alt=""'
     }
     key=({bindtap:'data-tap',catchtap:'data-tap',bindinput:'data-input',bindchange:'data-change',binderror:'data-error'})[key]||key
@@ -79,7 +79,49 @@ function toast(title){
   notice.textContent=title;notice.hidden=false;clearTimeout(timer)
   timer=setTimeout(()=>notice.hidden=true,2200)
 }
+// This browser harness never contacts a weather provider or reads real coordinates.
+const scenario=new URLSearchParams(location.search)
 const wx={
+  previewScope:true,
+  releaseAlbumImage:url=>{if(typeof url==='string'&&url.startsWith('blob:'))URL.revokeObjectURL(url)},
+  sampleAlbumImage:async()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=720;canvas.height=720
+    const ctx=canvas.getContext('2d')
+    const gradient=ctx.createLinearGradient(0,0,720,720)
+    gradient.addColorStop(0,'#ffedcf');gradient.addColorStop(1,'#f6bda0')
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,720,720)
+    ctx.fillStyle='#fffaf0';ctx.beginPath();ctx.arc(360,360,277,0,2*Math.PI);ctx.fill()
+    const src=art.sampleApple||art['/plates/steam-apple.png']||art['/assets/spot/tea.png']
+    if(src){
+      const img=new Image()
+      img.src=src;await img.decode()
+      ctx.drawImage(img,94,94,532,532)
+    }else{
+      ctx.fillStyle='#ef704e';ctx.beginPath();ctx.arc(360,373,130,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#8f9c63';ctx.beginPath();ctx.ellipse(400,208,54,26,-.5,0,Math.PI*2);ctx.fill()
+    }
+    const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9))
+    return URL.createObjectURL(image)
+  },
+  albumRaster:async path=>{
+    if(!path.startsWith('blob:'))throw Error('INVALID_IMAGE')
+    const file=await (await fetch(path)).blob()
+    if(file.size>8388608||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('INVALID_IMAGE')
+    const img=await createImageBitmap(file)
+    try{
+      if(img.width*img.height>25000000||Math.max(img.width,img.height)>10000)throw Error('INVALID_IMAGE')
+      const draw=(size,q)=>{
+        const c=document.createElement('canvas')
+        const r=Math.min(size/Math.max(img.width,img.height),1)
+        c.width=Math.max(1,Math.round(img.width*r));c.height=Math.max(1,Math.round(img.height*r))
+        const ctx=c.getContext('2d')
+        ctx.fillStyle='#fffaf3';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)
+        return c.toDataURL('image/jpeg',q)
+      }
+      return {full:draw(900,.77),thumb:draw(216,.66)}
+    }finally{img.close()}
+  },
   setNavigationBarTitle:({title})=>{document.title=title},
   showToast:({title})=>toast(title),
   getStorageSync:key=>JSON.parse(localStorage.getItem(key)||'null'),
@@ -88,26 +130,31 @@ const wx={
   showModal:({title,content,success})=>success({confirm:confirm(title+'\n\n'+content)}),
   setClipboardData:async o=>{try{await navigator.clipboard.writeText(o.data);toast('做法已复制')}catch{o.fail()}},
   getFuzzyLocation:o=>{
-    if(!navigator.geolocation)return o.fail()
-    navigator.geolocation.getCurrentPosition(p=>o.success(p.coords),o.fail,{enableHighAccuracy:false,timeout:8500})
+    if(scenario.get('location')==='deny')return o.fail({errMsg:'permission denied'})
+    o.success({latitude:31.23,longitude:121.47})
   },
   chooseMedia:o=>{
     const input=document.createElement('input')
-    input.type='file';input.accept='image/*'
+    input.type='file';input.accept='image/png,image/jpeg,image/webp'
+    input.oncancel=()=>o.fail&&o.fail({errMsg:'chooseMedia:fail cancel'})
     input.onchange=()=>{
-      if(!input.files[0])return
+      if(!input.files[0])return input.oncancel()
       if(previewPhoto)URL.revokeObjectURL(previewPhoto)
       previewPhoto=URL.createObjectURL(input.files[0])
-      o.success({tempFiles:[{tempFilePath:previewPhoto}]})
+      o.success({tempFiles:[{tempFilePath:previewPhoto,size:input.files[0].size}]})
     }
     input.click()
   },
-  request:async o=>{
-    const cancel=new AbortController(),t=setTimeout(()=>cancel.abort(),o.timeout)
-    try{
-      const response=await fetch(o.url,{credentials:'omit',referrerPolicy:'no-referrer',signal:cancel.signal})
-      o.success({statusCode:response.status,data:await response.json()})
-    }catch(e){o.fail(e)}finally{clearTimeout(t)}
+  request:o=>{
+    const kind=scenario.get('weather')
+    if(kind==='offline'||!navigator.onLine)return o.fail({errMsg:'offline'})
+    const lat=Number(new URL(o.url).searchParams.get('latitude'))
+    const now=Date.now()-(kind==='stale'?7200000:0)
+    const sample=lat>36?[6,44]:lat>26?[21,59]:[31,83]
+    setTimeout(()=>o.success({statusCode:200,data:{
+      current_units:{time:'unixtime',temperature_2m:'°C',relative_humidity_2m:'%'},
+      current:{time:Math.floor(now/1000),temperature_2m:sample[0],relative_humidity_2m:sample[1]}
+    }}),80)
   }
 }
 function Page(o){controller=o}
@@ -191,5 +238,12 @@ controller.onShow()
 if(location.hash==='#mine')controller.settings()
 if(location.hash==='#family'&&controller.data.familyAvailable)controller.showMine('household')
 if(location.hash==='#record')controller.record()
+if(location.hash==='#album')controller.photo()
+if(location.hash==='#privacy')controller.showMine('privacy')
+if(location.hash==='#city')controller.openCity()
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)controller.onHide()
+  else controller.onShow()
+})
 if(['#lunch','#dinner','#breakfast','#snack'].includes(location.hash))controller.swap({currentTarget:{dataset:{slot:location.hash.slice(1)}}})
 </script></body></html>

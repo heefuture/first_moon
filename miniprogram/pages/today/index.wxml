@@ -4,6 +4,7 @@
   <view wx:if="{{catalogError}}" class="small">你的家庭设置仍然保留</view>
   <button wx:if="{{catalogError}}" class="d-btn" bindtap="loadCatalog">重新获取菜谱</button>
   <button class="link" bindtap="settings">查看我的设置 ›</button>
+  <button class="link" bindtap="photo">私密相册 ›</button>
   <button class="link" bindtap="record">我的记录 ›</button>
 </view>
 <view wx:if="{{ready && archiveError}}" class="home d-sheet">
@@ -46,7 +47,7 @@
     <include src="./cards.wxml"/>
     <view class="shortcuts">
       <button class="shortcut" bindtap="checkin"><image class="tileArt" src="/assets/spot/calendar.png" mode="aspectFit"/>{{dayDone?'今日已打卡':'今日打卡'}}</button>
-      <button class="shortcut" bindtap="photo"><image class="tileArt" src="/assets/spot/camera.png" mode="aspectFit"/>记一张照片</button>
+      <button class="shortcut" bindtap="photo"><image class="tileArt" src="/assets/spot/camera.png" mode="aspectFit"/>私密相册</button>
     </view>
   </view>
   <view class="tabs">
@@ -57,7 +58,8 @@
 </view>
 <block wx:if="{{sheet==='settings'}}"><include src="./mine.wxml"/></block>
 <block wx:if="{{sheet==='record'}}"><include src="./journal.wxml"/></block>
-<block wx:if="{{sheet && sheet!=='settings' && sheet!=='record'}}">
+<block wx:if="{{sheet==='album'}}"><include src="./album.wxml"/></block>
+<block wx:if="{{sheet && sheet!=='settings' && sheet!=='record' && sheet!=='album'}}">
   <view class="d-mask" bindtap="close"></view>
   <view class="d-modal {{sheet==='set'||sheet==='course'?'setSheet':sheet==='detail'?'recipeSheet':''}}">
     <view wx:if="{{sheet!=='detail'}}" class="grip"></view>
@@ -67,7 +69,7 @@
         <text class="sheetTitle">{{dateLabel==='今天'?'今日':dateLabel}}{{swapTitle}}</text>
       </view>
       <view wx:if="{{sheet==='course'}}" class="sheetTitle">换一道{{courseLabel}}</view>
-      <view wx:if="{{sheet!=='set' && sheet!=='course'}}" class="sheetTitle">{{sheet==='prep'?swapTitle+'备餐':sheet==='swap'?'选'+swapTitle:sheet==='city'?'选择城市':sheet==='detail'?'查看做法':sheet==='photo'?'这张照片':'我的记录'}}</view>
+      <view wx:if="{{sheet!=='set' && sheet!=='course'}}" class="sheetTitle">{{sheet==='prep'?swapTitle+'备餐':sheet==='swap'?'选'+swapTitle:sheet==='city'?'选择城市':sheet==='detail'?'查看做法':'我的记录'}}</view>
       <button class="close" bindtap="close" aria-label="关闭">×</button>
     </view>
     <block wx:if="{{sheet==='set'}}">
@@ -185,8 +187,8 @@
     </block>
     <block wx:if="{{sheet==='city'}}">
       <input class="input" placeholder="搜索城市" bindinput="search"/>
-      <button class="link full" bindtap="locate" disabled="{{busy}}">定位当前城市</button>
-      <view class="small">{{status || cityInfo || '确认城市后自动获取天气，只用于当天推荐。'}}</view>
+      <button class="link full" bindtap="locate" disabled="{{busy}}">{{fixtureWeather?'演练定位 · 示例城市':'定位当前城市'}}</button>
+      <view class="small">{{status || cityInfo || (fixtureWeather?'使用本地示例天气，未读取真实位置。':'确认城市后自动获取天气，只用于当天推荐。')}}</view>
       <view class="cityList">
         <button wx:for="{{cities}}" wx:key="*this" class="cityItem {{city===item?'accent':''}}" data-city="{{item}}" bindtap="pickCity">{{item}}</button>
         <view wx:if="{{!cities.length}}" class="small notice">暂未覆盖该城市，可选择附近城市。</view>
@@ -237,10 +239,6 @@
       <view class="recipeFoot">
         <button class="d-btn" bindtap="copy"><image class="copyMark" src="/assets/icons/copy-white.png"/>{{detailMeals.length>1?'复制整餐做法给家人':'复制做法给家人'}}</button>
       </view>
-    </block>
-    <block wx:if="{{sheet==='photo'}}">
-      <image src="{{photoUrl}}" mode="aspectFit" class="photo"/>
-      <button class="link full" bindtap="removePhoto">移除本次预览</button>
     </block>
   </view>
 </block>

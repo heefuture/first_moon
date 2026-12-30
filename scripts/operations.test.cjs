@@ -9,11 +9,11 @@ const {listen}=require('./operations.cjs')
 const {createClient}=require('../miniprogram/catalog/client')
 const {loadSharp,MAX_BYTES}=require('./ops-art.cjs')
 
-async function setup(t){
+async function setup(t,albumOptions){
   const temp=fs.realpathSync(os.tmpdir())
   const base=fs.mkdtempSync(path.join(temp,'moon-http-'))
   const pool=await require('./pg-test.cjs').testPool(t)
-  const server=await listen({port:0,base,pool})
+  const server=await listen({port:0,base,pool,albumOptions})
   t.after(async()=>{
     await new Promise(resolve=>server.close(resolve))
     assert.equal(path.dirname(base),temp)
@@ -63,6 +63,46 @@ test('模拟档案按浏览器与工作区隔离，设备编号只区分缓存�
   assert.equal((await call(write,'&lab=1')).error,'ACCOUNT_CHANGED')
   assert.equal((await (await post(url,read)).json()).value,null)
   assert.doesNotMatch(await (await get('/api/state')).text(),/蓝色帆船|moon_household|firstMoon\.meals/)
+})
+
+test('图片仅向匹配的模拟账号和区域返回，不能直接链接，未审、跨账号与删除后不取图',async t=>{
+  let now=Date.now()
+  const {origin,get,post}=await setup(t,{clock:()=>now})
+  const root='/api/household/album',suffix='?target=sim'
+  const call=(cookie,event,route='',query=suffix,extra={})=>get(root+route+query,{
+    method:'POST',headers:{origin,cookie,'X-Moon-Desk':'1','Content-Type':'application/json',...extra},
+    body:Buffer.isBuffer(event)?event:JSON.stringify(event)
+  })
+  const status=async()=>{
+    const response=await post(root+suffix,{op:'status'})
+    const cookie=response.headers.get('set-cookie').split(';')[0]
+    return {cookie,account:(await response.json()).account}
+  }
+  const a=await status(),b=await status()
+  assert.notEqual(a.account,b.account)
+  const act=async(op,fields={})=>(await call(a.cookie,{account:a.account,op,...fields})).json()
+  assert.deepEqual(await act('consent'),{ok:true})
+  const {id}=await act('prepare')
+  const input=await loadSharp()({create:{width:80,height:64,channels:3,background:'#fee'}}).png().toBuffer()
+  const send=async who=>(await call(who.cookie,input,'/confirm',suffix,{
+    'Content-Type':'image/png','X-Moon-Album':who.account,'X-Moon-Photo':id
+  })).json()
+  assert.ok((await send(b)).error)
+  assert.equal((await send(a)).status,'pending')
+  const view=(who,query)=>call(who.cookie,{account:who.account,id,thumb:true},'/view',query)
+  assert.equal((await (await view(a)).json()).error,'NOT_FOUND')
+  await rejected(await get(root+'/view'+suffix),404)
+  await rejected(await post(root,{op:'status'}),404)
+  assert.equal((await act('review',{id})).error,'INVALID_REQUEST')
+  now+=1100
+  const image=await view(a)
+  assert.equal(image.headers.get('content-type'),'image/jpeg')
+  assert.equal(image.headers.get('cache-control'),'no-store')
+  await image.arrayBuffer()
+  assert.ok((await (await view(b)).json()).error)
+  assert.equal((await (await view(a,suffix+'&lab=1')).json()).error,'ACCOUNT_CHANGED')
+  assert.ok((await act('remove',{id})).ok)
+  assert.equal((await (await view(a)).json()).error,'NOT_FOUND')
 })
 
 test('本机入口采用静态白名单，同源与请求头检查在创建工作区前执行',async t=>{
@@ -129,7 +169,8 @@ test('D 首页以本机目录预览，提交、回滚与已撤回菜谱遵循真
   const csp=response.headers.get('Content-Security-Policy')
   assert.match(csp,/script-src 'self' 'unsafe-inline'/)
   assert.doesNotMatch(csp,/unsafe-eval/)
-  assert.ok(page.includes('返回演练区')&&page.includes('wx.request=wx.getFuzzyLocation=o=>o.fail({})'))
+  assert.ok(page.includes('返回演练区')&&page.includes('wx.previewScope=true'))
+  assert.doesNotMatch(page,/navigator\.geolocation|fetch\(o\.url/)
   assert.ok(page.includes("fetch('/api/catalog'+suffix")&&page.includes("fetch('/art/'+match[1]+suffix"))
   assert.ok(page.includes('const memory=new Map()')&&page.includes('URL.createObjectURL(await response.blob())'))
   const transport=async request=>(await post('/api/catalog?lab=1',request)).json()

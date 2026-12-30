@@ -1,0 +1,161 @@
+<view class="d-modal mineSheet albumSheet {{album.view==='detail'?'albumNight':''}}" aria-label="私密相册">
+  <view class="albumNav">
+    <button class="mineBack" bindtap="albumBack" aria-label="返回">
+      <image class="mineArrow" src="{{album.view==='detail'?'/assets/icons/back-white.png':'/assets/icons/back.png'}}" mode="aspectFit"/>返回
+    </button>
+    <text class="albumCaption" wx:if="{{album.view==='privacy'}}">相册与隐私</text>
+    <text class="albumCaption" wx:if="{{album.view==='pick'}}">添加照片</text>
+    <text class="albumCaption" wx:if="{{album.view==='dates'}}">按日期查看</text>
+    <text class="albumCaption" wx:if="{{album.view==='detail'}}">{{album.photo.label}}</text>
+    <button class="albumLink" wx:if="{{album.view==='grid' && !album.loading && !album.busy && !album.error}}" bindtap="albumManage">隐私管理 ›</button>
+  </view>
+
+  <block wx:if="{{album.view==='grid'}}">
+    <view class="mineContent albumBody">
+      <view class="albumHero">
+        <view class="albumGlow"></view>
+        <image class="albumBranch" src="/assets/spot/branch.png" mode="aspectFit"/>
+        <image class="albumCamera" src="/assets/spot/camera.png" mode="aspectFit"/>
+        <image class="albumFlowers" src="/assets/spot/flowers.png" mode="aspectFit"/>
+        <view class="albumTitle">私密相册</view>
+        <view class="albumLock"><image src="/assets/icons/lock.png" mode="aspectFit" class="albumIcon"/>{{album.local?'仅此设备 · 仅供测试':'本机模拟 · 当前账号可见'}}</view>
+      </view>
+      <view class="albumPaper">
+        <view class="albumRow albumTop">
+          <view class="albumTab">相册</view>
+          <button class="albumTab" bindtap="albumJournal">打卡日历</button>
+          <button class="d-btn albumAdd" wx:if="{{!album.cleanup}}" disabled="{{album.loading || album.busy || !!album.error}}" bindtap="albumAdd">
+            <image src="/assets/icons/plus-white.png" mode="aspectFit" class="albumIcon"/>添加照片
+          </button>
+        </view>
+        <view class="albumRow albumTools" wx:if="{{album.consent && !album.cleanup && !album.busy}}">
+          <button class="albumDates" bindtap="albumDatesOpen">{{album.filter||'全部日期'}} ﹀</button>
+          <text class="albumNote" wx:if="{{!album.filter && album.count}}">共 {{album.count}} 张</text>
+          <button class="albumLink" wx:if="{{album.filter}}" bindtap="albumDay" data-date="">查看全部</button>
+          <button class="albumLink" bindtap="albumRefresh" disabled="{{album.loading}}">刷新</button>
+        </view>
+        <view class="albumEmpty" wx:if="{{!album.groups.length && !album.loading && !album.busy && !album.error && !album.cleanup}}">
+          <view class="albumPostcard"><image src="/assets/spot/diary.png" mode="aspectFit" class="albumDiary"/></view>
+          <view class="albumSub">{{album.filter?'这天还没有照片':'把喜欢的日常留下来'}}</view>
+          <view class="albumNote">{{album.filter?'上传的照片按今天的日期收录。':'从一张饭菜或花草的测试图开始吧。'}}</view>
+          <button class="albumLink" wx:if="{{album.filter}}" bindtap="albumDay" data-date="">查看全部照片 ›</button>
+          <button class="albumLink" wx:if="{{!album.filter}}" bindtap="albumAdd">{{album.consent?'选择照片':'了解隐私并添加照片'}} ›</button>
+        </view>
+        <view wx:for="{{album.groups}}" wx:key="date">
+          <view class="albumMonth" wx:if="{{item.month}}">{{item.month}}</view>
+          <view class="albumRow albumDayRow">
+            <text class="albumDate">{{item.label}}</text>
+            <text class="albumNote">{{item.day}}</text>
+          </view>
+          <view class="albumGrid">
+            <view wx:for="{{item.rows}}" wx:key="id" class="albumTile">
+              <button class="albumTileButton" wx:if="{{item.status==='approved'}}" bindtap="albumView" data-id="{{item.id}}" aria-label="{{item.date+' 查看照片'}}">
+                <image class="albumThumb" wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill"/>
+                <text wx:if="{{!item.src}}">{{item.failed?'点此重新查看':'正在加载…'}}</text>
+              </button>
+              <block wx:if="{{item.status!=='approved'}}">
+                <text class="albumNote">{{item.status==='pending'?'模拟审核中':item.status==='rejected'?'未通过审核':'等待清理'}}</text>
+                <button class="albumLink" bindtap="albumRemove" data-id="{{item.id}}">{{item.status==='deleting'?'重试删除':'删除'}}</button>
+              </block>
+            </view>
+          </view>
+        </view>
+        <view class="albumProgress" wx:if="{{album.loading || album.busy}}">{{album.busy?'正在删除…':'正在读取相册…'}}</view>
+        <view class="albumProgress" wx:if="{{album.error}}">{{album.error}}</view>
+        <button class="albumLink albumCenter" wx:if="{{album.error && !album.deleting && !album.cleanup}}" bindtap="albumRefresh">重新加载</button>
+        <button class="albumLink albumCenter" wx:if="{{album.error && album.deleting}}" bindtap="albumRetryDelete">重试删除</button>
+        <button class="albumLink albumCenter" wx:if="{{album.cleanup && !album.busy}}" bindtap="albumRetryCleanup">相册清理未完成，点此重试</button>
+        <button class="albumLink albumCenter" wx:if="{{album.next && !album.loading && !album.busy && !album.error}}" bindtap="albumMore">更早的照片 ›</button>
+      </view>
+    </view>
+    <view class="tabs mineTabs">
+      <button class="tab" bindtap="albumHome"><image class="tabArt" src="/assets/icons/today.png"/>今天</button>
+      <button class="tab accent" bindtap="albumJournal"><image class="tabArt" src="/assets/icons/records-on.png"/>记录</button>
+      <button class="tab" bindtap="albumMine"><image class="tabArt" src="/assets/icons/mine.png"/>我的</button>
+    </view>
+  </block>
+
+  <view wx:if="{{album.view==='dates'}}" class="mineContent albumInterior">
+    <button class="albumDayPick" bindtap="albumDay" data-date="">全部日期<text>›</text></button>
+    <button class="albumDayPick" wx:for="{{album.dates}}" wx:key="date" bindtap="albumDay" data-date="{{item.date}}">{{item.label}}<text>›</text></button>
+    <view class="albumProgress" wx:if="{{!album.dates.length}}">照片审核通过后，日期会出现在这里。</view>
+  </view>
+
+  <block wx:if="{{album.view==='privacy'}}">
+    <view class="mineContent albumInterior">
+      <image class="albumShield" src="/assets/spot/lock.png" mode="aspectFit"/>
+      <view class="albumSub">照片会保存在这里</view>
+      <view class="albumProgress">{{album.local?'仅此设备 · 本机保存':'本机模拟库 · 当前模拟账号可见'}}</view>
+      <view class="albumGuide">
+        <view class="albumFact">只选测试图片</view>
+        <view class="albumNote">请使用饭菜、花草等静态测试图，单张不超过 8 MB。不要选择真实母婴照或含个人信息的照片。</view>
+        <view class="albumFact">保存一份处理后的照片</view>
+        <view class="albumNote">确认后会压缩并移除拍摄信息，按北京时间归档。此处仅模拟审核，不上传到微信云端。{{album.local?'清除设备存储可能导致照片丢失。':'同一浏览器的模拟设备共用相册。'}}</view>
+        <view class="albumFact">随时可以清除</view>
+        <view class="albumNote">查看照片时可单独删除。撤回同意会清空相册，保留打卡、留言和手机原图。不同意仍可使用其他功能。</view>
+      </view>
+      <view class="albumProgress" wx:if="{{album.error}}">{{album.error}}</view>
+    </view>
+    <view class="albumFoot">
+      <button class="d-btn" wx:if="{{!album.consent && !album.cleanup}}" disabled="{{album.busy}}" bindtap="albumConsent">{{album.busy?'正在确认…':'同意并继续'}}</button>
+      <button class="albumLink albumCenter" wx:if="{{!album.consent && !album.cleanup && !album.busy}}" bindtap="albumBack">暂不开启</button>
+      <button class="d-btn-alt" wx:if="{{album.consent}}" bindtap="albumRevoke">撤回同意并清空相册</button>
+      <button class="d-btn" wx:if="{{album.cleanup}}" bindtap="albumRetryCleanup" disabled="{{album.busy}}">{{album.busy?'正在清理相册…':'重试清理'}}</button>
+    </view>
+  </block>
+
+  <block wx:if="{{album.view==='pick'}}">
+    <view class="mineContent albumInterior">
+      <view class="albumFrame">
+        <image wx:if="{{album.draft}}" src="{{album.draft}}" class="albumPrint" mode="aspectFit"/>
+        <view class="albumPrint albumChoose" wx:if="{{!album.draft}}">
+          <image class="albumChooseArt" src="/assets/spot/camera.png" mode="aspectFit"/>
+          <view class="albumSub">选一张测试照片</view>
+          <view class="albumNote">请勿选择真实母婴照或个人资料</view>
+          <button class="albumLink albumSample" wx:if="{{album.sample}}" bindtap="albumSample" disabled="{{album.busy}}">使用示例图 ›</button>
+        </view>
+      </view>
+      <view class="albumRow albumStamp" wx:if="{{album.draft}}">
+        <image src="/assets/icons/calendar.png" mode="aspectFit" class="albumIcon"/>
+        <view class="albumDate">{{album.stamp}}</view>
+        <button class="albumLink" bindtap="albumPick" disabled="{{album.busy}}">重新选择</button>
+      </view>
+      <image class="albumPrivacyArt" src="/assets/spot/lock.png" mode="aspectFit"/>
+      <view class="albumSub">{{album.local?'仅此设备':'仅当前模拟账号可见'}}</view>
+      <view class="albumNote albumCenter">压缩并移除拍摄信息后保存在本机</view>
+      <view class="albumProgress" wx:if="{{album.error}}">{{album.error}}</view>
+    </view>
+    <view class="albumFoot">
+      <button class="d-btn" wx:if="{{!album.draft}}" bindtap="albumPick" disabled="{{album.busy}}">{{album.busy?'正在读取…':'选择测试图片'}}</button>
+      <button class="d-btn" wx:if="{{album.draft}}" bindtap="albumUpload" disabled="{{album.busy}}">
+        <image class="albumIcon" src="/assets/icons/upload-white.png" mode="aspectFit"/>{{album.busy?'正在处理…':album.error?'重试上传':'确认上传'}}
+      </button>
+    </view>
+  </block>
+
+  <block wx:if="{{album.view==='detail'}}">
+    <view class="albumNightInfo">{{album.photo.day}}</view>
+    <view class="albumLock"><image class="albumIcon" src="/assets/icons/lock-white.png" mode="aspectFit"/>{{album.local?'仅此设备':'仅当前模拟账号可见'}}</view>
+    <view class="albumStage">
+      <image wx:if="{{album.photo.src}}" class="albumFull" mode="aspectFit" src="{{album.photo.src}}"/>
+      <view wx:if="{{album.loading}}">正在加载…</view>
+      <view wx:if="{{album.error}}" class="albumCenter">{{album.error}}
+        <button class="albumAgain" data-id="{{album.photo.id}}" bindtap="albumView">重试</button>
+      </view>
+    </view>
+    <view class="albumNightControls">
+      <button aria-label="上一张" disabled="{{!album.previous}}" bindtap="albumView" data-id="{{album.previous}}">‹</button>
+      <text>{{album.photoIndex}} / {{album.photoCount}}</text>
+      <button aria-label="下一张" disabled="{{!album.nextPhoto}}" bindtap="albumView" data-id="{{album.nextPhoto}}">›</button>
+    </view>
+    <view class="albumStrip">
+      <button wx:for="{{album.strip}}" wx:key="id" class="albumMini {{item.id===album.photo.id?'active':''}}" data-id="{{item.id}}" bindtap="albumView" aria-label="查看同日照片">
+        <image wx:if="{{item.src}}" class="albumThumb" src="{{item.src}}" mode="aspectFill"/>
+        <text wx:if="{{!item.src}}">⋯</text>
+      </button>
+    </view>
+    <button class="albumDelete" bindtap="albumRemove" data-id="{{album.photo.id}}">
+      <image class="albumIcon" src="/assets/icons/trash-white.png" mode="aspectFit"/>删除照片
+    </button>
+  </block>
+</view>

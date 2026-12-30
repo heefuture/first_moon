@@ -21,6 +21,7 @@ const files=[
   'app.js','app.json','app.wxss','sitemap.json','styles/d.wxss',
   ...['index.js','index.wxml','index.wxss','index.json','mine.wxml','mine.wxss','cards.wxml','cards.wxss','profile.js','menu.js','delivery.js'].map(f=>'pages/today/'+f),
   'household/sync.js','pages/today/household.js','pages/today/journal.js','pages/today/journal.wxml','pages/today/journal.wxss',
+  'album/device.js','pages/today/album.js','pages/today/album.wxml','pages/today/album.wxss',
   ...['engine','family','feedback','food','stock','structure','timing'].map(f=>'engine/'+f+'.js'),
   ...['copy','pictures','plan','publication','rank','selection','sets','weather'].map(f=>'recipes/'+f+'.js'),
   ...['client','contract','images','runtime'].map(f=>'catalog/'+f+'.js')
@@ -145,7 +146,7 @@ async function build(mode){
   try{snapshot=await desk.forBuild()}finally{await desk.close()}
   const out=await prepare(mode,snapshot,{appid:process.env.WX_TEST_APPID,env:process.env.WX_TEST_ENV,bucket:process.env.WX_TEST_BUCKET})
   const size=packageSize(out)
-  const dir=path.join(root,'output','初月-P3-'+mode+'-'+snapshot.releaseId+(suffix?'-'+suffix:''))
+  const dir=path.join(root,'output','初月-P4-'+mode+'-'+snapshot.releaseId+(suffix?'-'+suffix:''))
   writeNew(dir,out)
   console.log('Prepared only',path.basename(dir),Math.ceil(size/1024)+' KiB',Object.keys(out).length+' files')
 }

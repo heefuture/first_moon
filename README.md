@@ -4,7 +4,7 @@
 
 ## 本地验证
 
-当前版本完成了 [P3 本地开发验收](docs/24-P3验收.md)，包含家庭配餐、图文换菜、运营审校、版本发布、跨设备档案同步、打卡与留言。运营数据与个人档案分别存放在 [PostgreSQL](docs/22-PostgreSQL.md) 的独立表中。[运营后台](docs/21-菜谱运营后台.md) 只向[本机模拟端](docs/23-发布同步.md)自动发布。微信云端使用[独立的 CloudBase 部署命令](docs/23-CloudBase命令.md)，真实环境尚待验证。
+[P4 本机演练](docs/25-P4本机演练.md) 增加私密相册、打卡日历回看、撤回与清除、天气模拟和[上线检查](docs/25-上线检查.md)。相册只用于测试，请勿上传私人照片。当前版本沿用 [P3](docs/24-P3验收.md) 的家庭配餐、图文换菜、运营审校、版本发布、跨设备档案同步、打卡与留言。运营数据与个人档案分别存放在 [PostgreSQL](docs/22-PostgreSQL.md) 的独立表中。[运营后台](docs/21-菜谱运营后台.md) 只向[本机模拟端](docs/23-发布同步.md)自动发布。微信云端使用[独立的 CloudBase 部署命令](docs/23-CloudBase命令.md)，真实环境尚待验证。
 
 Windows x64 使用 Node.js 24，在项目根目录运行以下命令。其他系统可使用独立 PostgreSQL 17 开发库，连接配置见 P3.6 说明。
 
@@ -19,7 +19,9 @@ npm start
 
 进入[演练区发布同步](http://127.0.0.1:38635/?lab=1#versions)，首次同步后可以在发布时勾选「模拟同步失败」，再重试并[预览模拟下发](http://127.0.0.1:38635/today?target=sim&lab=1)。也可运行 `npm run sync:demo` 在临时数据库完整演练。`npm run cloud:plan` 仅生成离线部署计划，需要完整配图。
 
-首次同步目录后打开[打卡日历](http://127.0.0.1:38635/today?target=sim&lab=1#record)，可在「我的 → 家庭档案同步」选择是否开启。使用同一浏览器打开[模拟设备 1](http://127.0.0.1:38635/today?target=sim&lab=1#family) 和[模拟设备 2](http://127.0.0.1:38635/today?target=sim&lab=1&device=2#family)，核对两端家庭档案与日记。仅使用虚构测试数据。照片仅在本次预览。
+首次同步目录后打开[打卡日历](http://127.0.0.1:38635/today?target=sim&lab=1#record)，可在「我的 → 家庭档案同步」选择是否开启。使用同一浏览器打开[模拟设备 1](http://127.0.0.1:38635/today?target=sim&lab=1#family) 和[模拟设备 2](http://127.0.0.1:38635/today?target=sim&lab=1&device=2#family)，核对两端家庭档案与日记。仅使用虚构测试数据。
+
+打开[私密相册](http://127.0.0.1:38635/today?target=sim&lab=1#album)，点击「添加照片 → 同意并继续 → 使用示例图 → 确认上传」。本机 PostgreSQL 模拟两个设备的相册同步，微信离线工程仅保存到当前设备。审核由计时器模拟。到[隐私说明](http://127.0.0.1:38635/today?target=sim&lab=1#privacy)可清除模拟端数据。运行 `npm run readiness -- --source-only` 检查源码，具备完整素材和本机数据库时运行 `npm run readiness -- --strict=offline`。
 
 [P3.4 云端菜谱与本地模拟](docs/20-云端菜谱.md) 仍可独立运行。执行 `node scripts/delivery.cjs`，再打开 `design/demo/delivery.html`，可以在首页操作更新、撤回、回滚、暂停、断网与分块中断。模拟无需微信账号。测试云函数从单独的测试环境读取目录，尚未部署。
 

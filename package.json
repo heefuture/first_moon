@@ -1,6 +1,6 @@
 {
   "name": "first-moon-operations",
-  "version": "0.3.8",
+  "version": "0.4.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -16,6 +16,9 @@
     "sync:demo": "node scripts/deploy.cjs demo",
     "sync:verify": "node scripts/deploy.cjs verify",
     "cloud:plan": "node scripts/cloudbase-deploy.cjs plan",
+    "readiness": "node scripts/readiness.cjs",
+    "test:album": "node --test scripts/album-*.test.cjs",
+    "demo:album": "node scripts/album-browser.cjs",
     "test": "node --test --test-concurrency=5 scripts/*.test.cjs"
   },
   "dependencies": {

@@ -29,6 +29,8 @@
 !/docs/23-发布同步.md
 !/docs/23-CloudBase命令.md
 !/docs/24-P3验收.md
+!/docs/25-上线检查.md
+!/docs/25-P4本机演练.md
 /workshop/seed.js
 /workshop/family-data.js
 **/node_modules/

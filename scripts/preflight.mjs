@@ -156,14 +156,15 @@ if(app.pages.includes('pages/today/index')){
   const cards=read(root+'/pages/today/cards.wxml')
   const page=read(root+'/pages/today/index.wxml')
   const journal=read(root+'/pages/today/journal.wxml')
-  const code=['index','delivery','household','journal'].map(f=>read(root+'/pages/today/'+f+'.js')).join('\n')
+  const album=read(root+'/pages/today/album.wxml')
+  const code=['index','delivery','household','journal','album'].map(f=>read(root+'/pages/today/'+f+'.js')).join('\n')
   // Settings renders the food groups with a bound path, not a literal src.
   if(mine.includes('/plates/{{item.icon}}.png')){
     for(const [,icon] of code.matchAll(/\bicon\s*:\s*["']([\w-]+)["']\s*,\s*(?:names|rows)\s*:/g)){
       assert(plates.includes(icon),'Missing setting group plate '+icon)
     }
   }
-  for(const [,fn] of (cards+mine+page+journal).matchAll(/(?:bind|catch)\w+="(\w+)"/g)){
+  for(const [,fn] of (cards+mine+page+journal+album).matchAll(/(?:bind|catch)\w+="(\w+)"/g)){
     assert(code.includes(fn+'('),'Missing handler '+fn)
   }
   assert(page.includes('./cards.wxml'))
@@ -214,6 +215,7 @@ if(process.argv.includes('--deploy')){
     if(require('../miniprogram/recipes/publication.js').trial)blockers.push('菜谱为试做稿，尚无正式审校发布名单')
     if(require('../miniprogram/catalog/config.js').mode!=='database')blockers.push('当前为离线工程，需在指定环境另建 P3 云开发测试工程')
     blockers.push('家庭档案仍需核对微信身份、私有表权限、告知同意、删除与双设备真机联调')
+    blockers.push('私密相册仅供本地测试，未验证真实私有存储、内容审核、隔离与删除')
     if(env.WX_WEATHER_READY!=='1')blockers.push('需核验天气使用授权、合法域名、位置权限与隐私说明，并做真机验证')
   }
   if(!env.WX_CLOUD_ENV)blockers.push('未提供 WX_CLOUD_ENV，未验证环境与 AppID 绑定')

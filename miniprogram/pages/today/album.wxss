@@ -1,0 +1,88 @@
+.d-modal.albumSheet{background:linear-gradient(#ffded0,#fff9f5 480rpx);color:#452718}
+.albumNav,.albumLock,.albumRow,.albumDelete,.albumDayPick,.albumNightControls,.albumStrip{display:flex;align-items:center}
+.albumNav,.albumDayPick{justify-content:space-between}
+.albumNav{position:relative;flex:none;padding:0 28rpx;height:92rpx}
+.albumCaption,.albumTitle,.albumSub,.albumTab,.albumMonth,.albumDate,.albumFact{font-family:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif;font-weight:700}
+.albumCaption{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:39rpx;letter-spacing:1rpx}
+.albumSheet .albumLink,.albumDates,.albumAgain{font-size:28rpx;line-height:82rpx;color:#ac381a;font-weight:500}
+.albumIcon{width:36rpx;height:36rpx;flex:none;margin-right:10rpx}
+.albumSheet .albumBody{display:flex;flex-direction:column;padding:0 6rpx;background:transparent;overflow-x:hidden}
+.albumHero{position:relative;padding:22rpx 32rpx 0;height:211rpx;flex:none}
+.albumGlow,.albumBranch,.albumCamera,.albumFlowers{position:absolute}
+.albumGlow{width:172rpx;height:172rpx;border-radius:50%;right:167rpx;top:-13rpx;background:linear-gradient(155deg,#ffbb4cb5,#ffd8a044)}
+.albumBranch{width:184rpx;height:140rpx;right:158rpx;top:-40rpx;transform:rotate(-12deg)}
+.albumCamera{width:316rpx;height:247rpx;right:23rpx;top:-28rpx}
+.albumFlowers{width:157rpx;height:151rpx;right:-15rpx;top:61rpx}
+.albumTitle{position:relative;font-size:59rpx;letter-spacing:2rpx;line-height:1.42}
+.albumLock{position:relative;line-height:54rpx;font-size:26rpx;color:#76503c}
+.albumPaper{position:relative;flex:1;box-sizing:border-box;border-radius:51rpx 51rpx 0 0;margin-top:-35rpx;padding:13rpx 20rpx 57rpx;background:linear-gradient(165deg,#fffaf6,#fffefc);border:1px solid #fff}
+.albumTop{gap:38rpx;padding:0 14rpx;height:93rpx}
+.albumTab{font-size:36rpx;line-height:80rpx;position:relative;color:#865741}
+.albumTop .albumTab:first-child{color:#ac3819}
+.albumTop .albumTab:first-child::after{content:"";position:absolute;bottom:-3rpx;left:-4rpx;right:-4rpx;border-top:6rpx solid #ef6d47;border-radius:50%;height:5rpx;transform:rotate(-3deg)}
+.albumTop .d-btn.albumAdd{margin-left:auto;min-height:62rpx;width:auto;font-size:28rpx;line-height:1.35;padding:11rpx 24rpx}
+.albumAdd .albumIcon{width:27rpx;height:27rpx;margin-right:8rpx}
+.albumTools{gap:26rpx;padding:0 14rpx}
+.albumTools .albumDates{margin-right:auto;font-size:28rpx;color:#754c37}
+.albumSheet .albumTools .albumLink{font-size:25rpx}
+.albumMonth{font-size:34rpx;color:#b43f20;margin:10rpx 12rpx 0}
+.albumDayRow{padding:27rpx 12rpx 15rpx}
+.albumDate{font-size:32rpx;line-height:1.5;margin-right:20rpx}
+.albumGrid{display:flex;flex-wrap:wrap;gap:9rpx}
+.albumTile{width:calc((100% - 18rpx) / 3);height:224rpx;box-sizing:border-box;border-radius:15rpx;overflow:hidden;background:#fff0e0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.albumTile .albumTileButton,.albumThumb,.albumFull{display:block;width:100%;height:100%}
+.albumTile .albumTileButton{color:#754c37;font-size:24rpx;text-align:center}
+.albumThumb{object-fit:cover}
+.albumCenter,.albumSub,.albumEmpty,.albumProgress,.albumNightInfo,.albumMini{text-align:center}
+.albumSheet .albumCenter{margin-left:auto;margin-right:auto}
+.albumEmpty{padding:105rpx 10rpx 40rpx}
+.albumPostcard{width:292rpx;height:236rpx;margin:0 auto 52rpx;border-radius:14rpx;background:linear-gradient(145deg,#ffdfc1,#fff1da);border:13rpx solid #fff;box-shadow:0 10rpx 35rpx #bc603826;transform:rotate(-6deg);position:relative}
+.albumPostcard::before,.albumFrame::before{content:"";position:absolute;width:132rpx;height:35rpx;top:-22rpx;left:77rpx;background:#f4c68aa6;transform:rotate(4deg);z-index:2}
+.albumDiary{width:288rpx;height:236rpx}
+.albumSub{font-size:38rpx;letter-spacing:2rpx;line-height:1.5;margin-bottom:9rpx}
+.albumNote,.albumProgress{font-size:27rpx;line-height:1.75;color:#7c5845}
+.albumProgress{margin:14rpx 26rpx 22rpx}
+.albumEmpty .albumLink{margin:24rpx auto 0}
+.albumSheet .albumInterior{background:transparent;padding:12rpx 42rpx 20rpx}
+.albumDayPick{width:100%;background:#fffdf9;margin-bottom:12rpx;padding:0 31rpx;border-radius:24rpx;box-sizing:border-box;line-height:102rpx}
+.albumShield,.albumPrivacyArt{display:block;width:237rpx;height:148rpx;margin:0 auto}
+.albumGuide{background:#fffcf9;border:1px solid #fff;border-radius:32rpx;padding:28rpx 32rpx}
+.albumFact{font-size:31rpx;margin:27rpx 0 9rpx;color:#ab3b1c}
+.albumGuide .albumFact:first-child{margin-top:0}
+.albumFoot{padding:16rpx 45rpx calc(32rpx + env(safe-area-inset-bottom));flex:none}
+.albumFoot .d-btn-alt{width:100%}
+.albumFoot .albumLink{line-height:66rpx}
+.albumFrame{background:#fffefd;box-sizing:border-box;padding:14rpx;border-radius:30rpx;position:relative;box-shadow:0 11rpx 32rpx #ae542620;margin:32rpx 0}
+.albumFrame::before{left:-18rpx;top:2rpx;width:154rpx;transform:rotate(-23deg)}
+.albumPrint{display:block;border-radius:20rpx;object-fit:contain;width:100%;height:636rpx;max-height:41vh;background:#fff5eb}
+.albumChoose{display:flex;justify-content:center;align-items:center;flex-direction:column;text-align:center}
+.albumChooseArt{width:313rpx;height:188rpx;max-height:12vh}
+.albumChoose .albumSample{padding:0 34rpx;margin-top:20rpx;border-radius:48rpx;line-height:73rpx;background:#ffe5d1}
+.albumStamp{border-top:1px solid #f1d6c6;border-bottom:1px solid #f1d6c6;padding:0 11rpx;margin-bottom:18rpx}
+.albumStamp .albumLink{margin-left:auto}
+.albumPrivacyArt{height:121rpx}
+.d-modal.albumNight{background:radial-gradient(ellipse at 40% 40%,#603921,#230e07 75%);color:#ffefe1;padding-bottom:calc(22rpx + env(safe-area-inset-bottom))}
+.albumNight .mineBack{border:0;background:none;color:#fff9ed}
+.albumNight .albumLock{justify-content:center;color:#ffead6;padding:18rpx 0}
+.albumNightInfo{font-size:27rpx}
+.albumStage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;margin:0 6rpx}
+.albumStage .albumFull{position:absolute;object-fit:contain}
+.albumStage .albumAgain{margin:12rpx auto;color:#fff2dc}
+.albumDelete,.albumStrip,.albumNightControls{justify-content:center;flex:none}
+.albumNightControls{font-size:28rpx;gap:22rpx}
+.albumNightControls button{font-size:48rpx;line-height:82rpx;width:82rpx;text-align:center}
+.albumNightControls button[disabled]{visibility:hidden}
+.albumStrip{gap:12rpx}
+.albumMini{height:111rpx;width:111rpx;border-radius:14rpx;box-sizing:border-box;overflow:hidden;border:5rpx solid transparent;line-height:100rpx}
+.albumMini.active{border-color:#ff8955}
+.albumDelete{line-height:93rpx;font-size:30rpx;margin-top:21rpx}
+@media(max-height:665px){
+  .albumNav{height:80rpx}
+  .albumHero{height:197rpx}
+  .albumCamera{height:220rpx;top:-12rpx}
+  .albumEmpty{padding-top:64rpx}
+  .albumShield{height:110rpx}
+  .albumPrivacyArt{height:92rpx}
+  .albumFrame{margin-top:17rpx}
+  .albumSub{font-size:33rpx}
+}

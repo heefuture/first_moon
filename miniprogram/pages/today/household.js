@@ -213,6 +213,47 @@ const methods={
     confirm(this,'清空远端家庭档案？','会删除这个账号的家庭档案、选餐、反馈、打卡和全部留言。本机不会清除。','继续',
       ()=>confirm(this,'确认永久删除？','删除后停止同步。其他设备以前保存的本地副本仍需分别清除。','永久删除',()=>sync.erase()))
   },
+  // Exercise deletion of both private services only in the loopback simulator.
+  // Newer family revisions require another confirmation. Local copies remain.
+  async eraseSimulation(){
+    if(!simulated||this.data.purging||this.data.familyStatus==='syncing'||this.data.sheet!=='settings'||this.data.panel!=='privacy')return
+    const ask=(title,content,confirmText)=>new Promise(resolve=>wx.showModal({
+      title,content,confirmText,success:r=>resolve(r.confirm),fail:()=>resolve(false)
+    }))
+    const same=()=>!this.unloaded&&this.data.sheet==='settings'&&this.data.panel==='privacy'
+    if(!await ask('清除模拟端全部个人记录？','将核对当前账号的家庭档案和相册。继续后还需确认一次。','继续')||!same())return
+    let progress='正在核对两端记录…',done=false
+    this.setData({purging:true,purgeStatus:progress})
+    try{
+      const head=await transport({op:'read'})
+      const album=await this.albumAPI.call({op:'status'})
+      if(!head.account||!album.account||!Number.isSafeInteger(head.revision))throw Error()
+      if(this.householdMeta&&this.householdMeta.account!==head.account){
+        progress='当前账号已变化，未执行清除。请先核对本机档案。'
+        return
+      }
+      if(!same()||!await ask('确认永久清除？','将停止同步，删除模拟端的家庭档案、打卡、留言、照片（含 '+album.count+
+        ' 张可见照片）、缩略图与未完成上传。保留各设备本机档案和公共菜谱。','永久清除')||!same()){
+        progress='已取消清除'
+        return
+      }
+      clearTimeout(this.familyTimer)
+      if(this.household.disable().error)throw Error()
+      this.setData({purgeStatus:'正在清空家庭档案…'})
+      const wiped=await transport({op:'erase',revision:head.revision,account:head.account})
+      if(wiped.error==='CONFLICT'){progress='档案已更新，未清空。请重新核对后再试。';return}
+      if(wiped.account!==head.account||wiped.value!==null||wiped.revision!==head.revision+1)throw Error()
+      done=true
+      this.setData({purgeStatus:'档案已清空，正在清理相册…',albumDates:[]})
+      const result=await this.albumAPI.call({op:'revoke',account:album.account})
+      if(!result.ok)throw Error()
+      progress='已清空模拟端个人记录。本机档案需在各自设备上单独清除。'
+    }catch(_){
+      progress=done?'档案已清空，相册清理未确认，请重试。':'清除未确认，请检查网络和账号后重试。'
+    }finally{
+      if(!this.unloaded)this.setData({purging:false,purgeStatus:progress})
+    }
+  },
   clearArchive(){
     if(this.data.familyStatus==='syncing'){message('正在同步，请稍后重试');return false}
     try{wx.removeStorageSync(CACHE)}catch(_){message('本机记录清除失败，请重试');return false}
