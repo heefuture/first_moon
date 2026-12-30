@@ -86,7 +86,8 @@ function shell(){
   const icon={list:'book',review:'check',versions:'history',gallery:'image'}
   $('#desk').innerHTML=`<aside>
     <div class="brand"><img src="/spot/moon" alt=""><div><strong>初月</strong><small>菜谱运营台</small></div></div>
-    <nav>${Object.entries(titles).map(([k,title])=>`<button data-do="nav:${k}" class="${view===k?'active':''}">${svg(icon[k])}${title}${k==='review'?`<b>${review}</b>`:''}</button>`).join('')}</nav>
+    <nav>${Object.entries(titles).map(([k,title])=>`<button data-do="nav:${k}" class="${view===k?'active':''}">${svg(icon[k])}${title}${k==='review'?`<b>${review}</b>`:''}</button>`).join('')}
+      <button data-do="nutrition">${svg('check')}AI 营养审校</button></nav>
     <div class="data"><small>工作台数据</small>${btn('导入草稿','import','plain','up')}
       <a href="${url('/api/export')}" download>${svg('down')}导出内审稿</a></div>
     <a class="mobile-lab" href="${link}">${lab?'返回工作区':'进入演练区'}</a>
@@ -256,7 +257,7 @@ function proof(){
     ${field('licenseUntil','最早到期日','text','YYYY-MM-DD 或 permanent')}
     ${field('rightsScope','授权范围与期限','area','分别记录文字、图片和成分数据的使用范围')}</div>`
 }
-function history(){
+function reviewHistory(){
   const groups=[...rec().history,rec()].reverse()
   return `<h3>审校记录</h3><p>操作人编号为本地登记。两位复核人须彼此独立，且不能是编辑、试做或核算人员。</p>
     ${groups.map(r=>`<section class="food"><strong>工作稿 v${r.recipeVersion} · ${esc(r.title)}</strong>
@@ -280,7 +281,7 @@ function editor(){
       <h2>${esc(r.title||'新建菜谱')} ${badge(live.status)}</h2></div><div class="actions">${editorActions()}</div></div>
     <div class="editor"><div class="panel form">
       <div class="tabs">${Object.entries(tabs).map(([k,v])=>btn(v,'tab:'+k,'plain '+(tab===k?'on':''))).join('')}</div>
-      <fieldset ${writable()?'':'disabled'}>${({base:basic,foods,proof,history})[tab]()}</fieldset></div>
+      <fieldset ${writable()?'':'disabled'}>${({base:basic,foods,proof,history:reviewHistory})[tab]()}</fieldset></div>
       <div class="rail">
         <div class="panel cover"><div class="between"><h3>菜谱配图</h3><small>v${r.recipeVersion}</small></div>
           <div class="hero">${img(r.artKey,false)}</div>
@@ -417,6 +418,10 @@ function canLeave(){
 }
 async function handle(raw){
   const [action,key,arg]=raw.split(':')
+  if(action==='nutrition'){
+    if(canLeave())location.assign(url('/nutrition')+(detail?'#'+encodeURIComponent(rec().recipeId):''))
+    return
+  }
   if(action==='close')return closeModal()
   if(action==='sync')return synchronize()
   if(action==='nav'||action==='back'){
@@ -508,7 +513,15 @@ $('#exchange').onchange=e=>run(async()=>{
 })
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
 run(async()=>{
-  try{await refresh();shell()}
+  try{
+    await refresh()
+    const target=new URLSearchParams(location.search)
+    const id=target.get('recipe')
+    if(id&&db.rows.some(r=>r.id===id)){
+      window.history.replaceState(null,'',url('/'))
+      await openRecipe(id,target.get('section')==='proof'?'proof':'foods')
+    }else shell()
+  }
   catch(e){
     $('#desk').innerHTML='<div class="loading">无法打开本机工作台<p>'+esc(e.message)+'</p><a href="'+url('/')+'">重新加载</a></div>'
   }

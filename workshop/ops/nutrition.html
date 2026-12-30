@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+  <title>AI 营养辅助审校 · 初月菜谱运营台</title>
+  <link rel="stylesheet" href="/nutrition.css">
+  <script src="/nutrition.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a id="back" class="back" href="/" aria-label="返回初月菜谱运营台">← 返回</a>
+      <div class="heading">
+        <h1>AI 营养辅助审校</h1>
+        <p class="sub">初月菜谱运营台 · <small id="status" role="status" aria-live="polite">等待载入</small></p>
+        <p class="notice">AI 建议仅供辅助，不能替代人工双复核。</p>
+      </div>
+      <div class="tools"><button id="refresh" type="button">刷新</button><button id="export" type="button">导出清单</button></div>
+    </header>
+    <section id="stats" class="stats" role="group" aria-label="审校指标"></section>
+    <div class="toolbar" role="search" aria-label="搜索与筛选菜谱">
+      <input id="q" type="search" placeholder="搜索菜名、食材或风险词" aria-label="搜索菜谱" autocomplete="off">
+      <select id="filter" aria-label="按审校状态筛选"></select>
+      <select id="course" aria-label="按菜谱类别筛选"></select>
+    </div>
+    <div class="layout">
+      <section class="panel list-panel" aria-labelledby="list-title">
+        <div class="list-head"><h2 id="list-title">菜谱列表</h2><span id="count" role="status" aria-live="polite"></span></div>
+        <div id="list" class="list"></div>
+      </section>
+      <section id="detail" class="panel detail" aria-label="审校详情"></section>
+    </div>
+  </main>
+</body>
+</html>

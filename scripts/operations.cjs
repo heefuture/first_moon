@@ -1,5 +1,5 @@
 'use strict'
-// Local-only operator desk. No user-controlled filenames, remote calls or cloud SDK.
+// Local-only operator desk. The optional model adapter talks to loopback only.
 const fs=require('node:fs')
 const http=require('node:http')
 const {randomBytes}=require('node:crypto')
@@ -18,11 +18,14 @@ const address='127.0.0.1'
 const root=path.resolve(__dirname,'..')
 const files=new Map([
   ['/',['index.html','text/html']],
+  ['/nutrition',['nutrition.html','text/html']],
+  ['/nutrition.js',['nutrition.js','text/javascript']],
+  ['/nutrition.css',['nutrition.css','text/css']],
   ['/style.css',['style.css','text/css']],
   ['/app.js',['app.js','text/javascript']]
 ])
 const endpoints=['/api/edit','/api/preview','/api/commit','/api/sync','/api/upload','/api/catalog','/api/household',
-  albumRoot,albumRoot+'/confirm',albumRoot+'/view']
+  '/api/nutrition/assist',albumRoot,albumRoot+'/confirm',albumRoot+'/view']
 const images=['image/png','image/jpeg','image/webp','application/octet-stream']
 const placeholder='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'+
   '<rect width="120" height="120" rx="24" fill="#fff1e6"/><circle cx="60" cy="60" r="43" fill="#fffaf5"/>'+
@@ -165,7 +168,8 @@ async function body(req,upload){
   return value
 }
 
-async function listen({port=38635,base,pool,albumOptions}={}){
+async function listen({port=38635,base,pool,albumOptions,aiEnv={}}={}){
+  const ai=require('./nutrition-ai.cjs').assistant(aiEnv)
   if(!Number.isInteger(port)||port<0||port>65535)throw Error('请指定有效的本机端口')
   const desks=new Map()
   let familyDb=pool,installed,albumReady,sweep
@@ -223,6 +227,10 @@ async function listen({port=38635,base,pool,albumOptions}={}){
           const file=path.join(root,'miniprogram','assets','spot',key+'.png')
           return image(res,fs.lstatSync(file,{throwIfNoEntry:false})?.isFile()?fs.readFileSync(file):null)
         }
+        if(route==='/api/nutrition'){
+          const report=await (await desk()).nutrition()
+          return json(res,{...report,ai:lab?'disabled':ai.mode})
+        }
         if(route==='/api/state')return json(res,await (await desk()).state())
         if(route==='/api/recipe')return json(res,await (await desk()).detail(params.get('id')))
         if(route==='/api/export'){
@@ -236,6 +244,7 @@ async function listen({port=38635,base,pool,albumOptions}={}){
       if(!endpoints.includes(route))reject(404,'接口不存在')
       const album=route.startsWith(albumRoot)
       const input=await body(req,route==='/api/upload'||route===albumRoot+'/confirm')
+      if(route==='/api/nutrition/assist')return json(res,await ai.review(await desk(),input,lab))
       if(route==='/api/household'||album){
         if(!sim)reject(404,'家庭同步只在模拟端启用')
         // A random HttpOnly session stands in for WeChat identity. The simulated
@@ -303,7 +312,7 @@ async function listen({port=38635,base,pool,albumOptions}={}){
   return server
 }
 if(require.main===module){
-  listen().then(server=>{
+  listen({aiEnv:process.env}).then(server=>{
     console.log('初月 · 菜谱运营后台  http://'+address+':'+server.address().port+'/')
     console.log('按 Ctrl+C 停止本机服务')
     process.once('SIGINT',()=>server.close())

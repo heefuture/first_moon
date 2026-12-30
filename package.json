@@ -19,6 +19,8 @@
     "readiness": "node scripts/readiness.cjs",
     "review": "node scripts/review.cjs",
     "commercial": "node scripts/commercial.cjs",
+    "nutrition": "node scripts/nutrition.cjs",
+    "demo:nutrition": "node scripts/nutrition-browser.cjs",
     "test:album": "node --test scripts/album-*.test.cjs",
     "demo:album": "node scripts/album-browser.cjs",
     "test": "node --test --test-concurrency=5 scripts/*.test.cjs"
