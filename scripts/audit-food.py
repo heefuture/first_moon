@@ -52,7 +52,42 @@ PICKS = {
     '小麦 馒头':(0,'查实物净重与配料表，不能用面粉或面包代替')
 }
 
-def audit(source, out):
+# Keep the original 50-recipe audit reproducible. The extra names are
+# comparison leads only. A close English translation is not an equivalence.
+EXTRA = {
+    '山药':(0,'区分品种及去皮可食部，查国内对应条目'),
+    '燕麦片':(2346396,'仅传统全粒压片，核对速溶、加糖及复合配料'),
+    '鲈鱼肉':(0,'核对鱼种、去骨净重，不能以智利海鲈替代'),
+    '鳕鱼肉':(2684444,'仅大西洋野生生鳕鱼，先核对鱼种、冰衣及解冻净重'),
+    '虾仁':(2684443,'养殖生虾候选，核对去壳、冰衣、保水剂和钠'),
+    '油麦菜':(0,'核对本地品种，不直接套用罗马生菜'),
+    '菜心':(0,'核对品种及去梗比例，不套用小白菜'),
+    '蒜':(1104647,'仅生蒜，实测去皮用量'),
+    '玉米面':(0,'核对脱胚及粗细度，不能用鲜玉米粒代替'),
+    '小麦馒头片':(0,'需成品配料、实称净重与含水量'),
+    '全麦粉':(790085,'未强化全麦粉候选，核对配料及强化情况'),
+    '荞麦面':(0,'查荞麦、小麦比例、钠及其他配料'),
+    '牛奶':(746782,'仅强化维生素D的全脂奶候选，核对包装与实际质量'),
+    '鲜豌豆':(0,'需鲜品条目，不能用加盐罐头代替'),
+    '红扁豆':(0,'核对品种和干湿状态，普通扁豆未区分品种'),
+    '紫薯':(0,'核对本地品种，不能套用橙肉红薯'),
+    '芋头':(0,'核对品种及去皮状态，查对应条目'),
+    '鸡胸肉':(2646170,'仅去骨去皮生鸡胸肉，核对加工状态'),
+    '平菇':(1999627,'核对鲜品、菌种及去柄比例'),
+    '口蘑':(1999629,'仅白色双孢蘑菇候选，先确认实际菌种'),
+    '生菜':(2346391,'仅绿叶生菜候选，确认品种及生熟'),
+    '娃娃菜':(0,'去梗大白菜叶不等同整棵娃娃菜'),
+    '空心菜':(0,'查国内条目，记录茎叶比例'),
+    '包菜':(2346407,'仅绿色生卷心菜，核查品种和去芯'),
+    '白萝卜':(0,'查白萝卜条目，不能套用红皮小萝卜'),
+    '莲藕':(0,'查对应品种、去皮状态及可食部'),
+    '杏鲍菇':(2003599,'核对鲜品及去柄损耗'),
+    '丝瓜':(0,'查品种和去皮可食部'),
+    '黄瓜':(2346406,'仅带皮生黄瓜，去皮时需重核'),
+    '毛豆':(0,'核对鲜或冻、生熟、去壳，不能套用已制备冻豆')
+}
+
+def verified_index(source):
     if source.stat().st_size > 2000000 or hashlib.sha256(source.read_bytes()).hexdigest() != DIGEST:
         raise ValueError('文件与已核版次不匹配。升级时先复核数据源及食材对应关系。')
     with ZipFile(source) as archive:
@@ -63,6 +98,31 @@ def audit(source, out):
     index = {food['fdcId']:food for food in foods}
     if len(index) != len(foods):
         raise ValueError('FDC ID 重复')
+    return index
+
+def references(source):
+    index = verified_index(source)
+    fields = {2047:'kcal',1003:'g',1004:'g',1005:'g',1079:'g',1093:'mg',1087:'mg',1089:'mg'}
+    results = {}
+    for label, (fid, note) in {**PICKS, **EXTRA}.items():
+        food = index[fid] if fid else {}
+        values = {}
+        for line in food.get('foodNutrients', []):
+            n = line['nutrient']
+            key = n['id']
+            if key not in fields:
+                continue
+            if key in values or n['unitName'].lower() != fields[key]:
+                raise ValueError('重复成分或单位不匹配')
+            # Keep missing, qualified and zero-valued entries unresolved.
+            amount = line.get('amount')
+            values[key] = amount if amount and amount > 0 and not line.get('footnote') else None
+        results[label.replace(' ', '')] = dict(id=fid or None, action=note,
+            description=food.get('description',''), per100g=values, approvedForNutrition=False)
+    return dict(digest=DIGEST, source=SOURCE_URL, total=len(index), foods=results)
+
+def audit(source, out):
+    index = verified_index(source)
     with (ROOT/'docs/examples/试做与来源登记.csv').open(encoding='utf-8-sig', newline='') as src:
         rows = list(csv.DictReader(src))
     counts = Counter(re.sub(r'\s*\d+(\.\d+)?\s*(克|个|毫升)$','',row['原用量（待确认）']) for row in rows)
@@ -103,4 +163,7 @@ def audit(source, out):
 if __name__ == '__main__':
     if len(sys.argv)!=3:
         raise SystemExit(__doc__)
-    audit(Path(sys.argv[1]),Path(sys.argv[2]))
+    if sys.argv[1]=='--references':
+        print(json.dumps(references(Path(sys.argv[2])), allow_nan=False))
+    else:
+        audit(Path(sys.argv[1]),Path(sys.argv[2]))

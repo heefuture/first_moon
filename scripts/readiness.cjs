@@ -262,4 +262,4 @@ if(require.main===module)main(process.argv.slice(2)).catch(()=>{
   console.error('无法生成检查清单，请核对参数、项目文件与输出目录。')
   process.exitCode=1
 })
-module.exports={readWork,review,coverage,inspect,markdown,save}
+module.exports={readWork,localWork,readImage,review,coverage,inspect,markdown,save}
